@@ -40,6 +40,10 @@ Please visit our Website: http://www.httrack.com
 # include <limits.h>
 #endif
 
+#if !defined(__STDC_VERSION__) || !__STDC_VERSION__ < 201112L
+#define static_assert(exp, message) assert((exp) && message)
+#endif
+
 #include "htspure.h"
 
 /**
