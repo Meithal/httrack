@@ -34,6 +34,8 @@ Please visit our Website: http://www.httrack.com
 /* Internal engine bytecode */
 #define HTS_INTERNAL_BYTECODE
 
+#include <string.h>
+
 /* String */
 #include "htscore.h"
 #include "htstools.h"
@@ -41,7 +43,10 @@ Please visit our Website: http://www.httrack.com
 #include "htscharset.h"
 
 #ifdef _WIN32
-# include "windows.h"
+# include <windows.h>
+# ifndef PATH_MAX
+#  define PATH_MAX MAX_PATH
+# endif
 #else
 # include <dirent.h>
 # ifdef HAVE_UNISTD_H
@@ -49,6 +54,7 @@ Please visit our Website: http://www.httrack.com
 # endif
 # include <sys/stat.h>
 # include <ctype.h>
+# include <limits.h>
 #endif
 
 // Portable directory find functions
@@ -756,6 +762,7 @@ static int sortTopIndexFnc(const void *a_, const void *b_) {
   return cmp;
 }
 
+
 /* Note: NOT utf-8 */
 HTSEXT_API int hts_buildtopindex(httrackp * opt, const char *path,
                                  const char *binpath) {
@@ -1203,3 +1210,4 @@ HTSEXT_API int hts_findissystem(find_handle find) {
   }
   return 0;
 }
+

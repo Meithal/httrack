@@ -66,7 +66,7 @@ typedef ADDRESS_FAMILY sa_family_t;
 #include <arpa/inet.h>
  // pas la peine normalement..
 #ifndef HTS_DO_NOT_REDEFINE_in_addr_t
-typedef unsigned long in_addr_t;
+typedef uint32_t in_addr_t;
 #endif
 #endif
 

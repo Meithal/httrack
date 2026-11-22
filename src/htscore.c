@@ -497,8 +497,7 @@ int httpmirror(const char *url1, httrackp * opt) {
 
   // noter heure actuelle de départ en secondes
   memset(&HTS_STAT, 0, sizeof(HTS_STAT));
-  HTS_STAT.stat_timestart = time_local();
-  //istat_timestart=stat_timestart;
+  HTS_STAT.stat_timestart = time(NULL);
   HTS_STAT.istat_timestart[0] = HTS_STAT.istat_timestart[1] = mtime_local();
   /* reset stats */
   HTS_STAT.HTS_TOTAL_RECV = 0;
@@ -2619,14 +2618,14 @@ HTSEXT_API int structcheck(const char *path) {
 
 /* path must end with "/" or with the finename (/tmp/bar/ or /tmp/bar/foo.zip) */
 /* Note: UTF-8 */
-HTSEXT_API int structcheck_utf8(const char *path) {
+HTSEXT_API int structcheck_utf8(const char path[static 1]) {
   STRUCT_STAT st;
   char BIGSTK tmpbuf[HTS_URLMAXSIZE];
   char BIGSTK file[HTS_URLMAXSIZE];
   int i = 0;
   int npaths;
 
-  if (strnotempty(path) == 0)
+  if (!path || !path[0])
     return 0;
   if (strlen(path) > HTS_URLMAXSIZE) {
     errno = EINVAL;
@@ -2634,7 +2633,7 @@ HTSEXT_API int structcheck_utf8(const char *path) {
   }
 
   /* Get a copy */
-  strcpybuff(file, path);
+  strncpy(file, path, strlen(path));
 #ifdef _WIN32
   /* To system name */
   for(i = 0; file[i] != 0; i++) {

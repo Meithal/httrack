@@ -34,6 +34,9 @@ Please visit our Website: http://www.httrack.com
 /* Internal engine bytecode */
 #define HTS_INTERNAL_BYTECODE
 
+#include <ctype.h>
+
+
 #include "htscore.h"
 #include "htsname.h"
 #include "md5.h"
@@ -41,22 +44,6 @@ Please visit our Website: http://www.httrack.com
 #include "htstools.h"
 #include "htscharset.h"
 #include "htsencoding.h"
-#include <ctype.h>
-
-#define ADD_STANDARD_PATH \
-    {  /* ajout nom */\
-      char BIGSTK buff[HTS_URLMAXSIZE];\
-      buff[0]='\0';\
-      strncatbuff(buff,start_pos,nom_pos - start_pos);\
-      url_savename_addstr(afs->save, buff);\
-    }
-
-#define ADD_STANDARD_NAME(shortname) \
-    {  /* ajout nom */\
-      char BIGSTK buff[HTS_URLMAXSIZE];\
-      standard_name(buff,dot_pos,nom_pos,fil_complete,(shortname));\
-      url_savename_addstr(afs->save, buff);\
-    }
 
 /* Avoid stupid DOS system folders/file such as 'nul' */
 /* Based on linux/fs/umsdos/mangle.c */
@@ -69,30 +56,6 @@ static const char *hts_tbdev[] = {
   ""
 };
 
-#define URLSAVENAME_WAIT_FOR_AVAILABLE_SOCKET() do { \
-  int prev = opt->state._hts_in_html_parsing; \
-  while(back_pluggable_sockets_strict(sback, opt) <= 0) { \
-    opt->state. _hts_in_html_parsing = 6; \
-    /* Wait .. */ \
-    back_wait(sback,opt,cache,0); \
-    /* Transfer rate */ \
-    engine_stats(); \
-    /* Refresh various stats */ \
-    HTS_STAT.stat_nsocket=back_nsoc(sback); \
-    HTS_STAT.stat_errors=fspc(opt,NULL,"error"); \
-    HTS_STAT.stat_warnings=fspc(opt,NULL,"warning"); \
-    HTS_STAT.stat_infos=fspc(opt,NULL,"info"); \
-    HTS_STAT.nbk=backlinks_done(sback,opt->liens,opt->lien_tot,ptr); \
-    HTS_STAT.nb=back_transferred(HTS_STAT.stat_bytes,sback); \
-    /* Check */ \
-    { \
-      if (!RUN_CALLBACK7(opt, loop, sback->lnk, sback->count,-1,ptr,opt->lien_tot,(int) (time_local()-HTS_STAT.stat_timestart),&HTS_STAT)) { \
-        return -1; \
-      } \
-    } \
-  } \
-  opt->state._hts_in_html_parsing = prev; \
-} while(0)
 
 /* Strip all // */
 static void cleanDoubleSlash(char *s) {
@@ -472,7 +435,32 @@ int url_savename(lien_adrfilsave *const afs,
                If we have only 1 simultaneous connection authorized, wait for pending download
                Wait for an available slot 
              */
-            URLSAVENAME_WAIT_FOR_AVAILABLE_SOCKET();
+
+            {
+              /// Wait for available socket
+              int prev = opt->state._hts_in_html_parsing;
+              while(back_pluggable_sockets_strict(sback, opt) <= 0) {
+                opt->state. _hts_in_html_parsing = 6;
+                /* Wait .. */
+                back_wait(sback,opt,cache,0);
+                /* Transfer rate */
+                engine_stats();
+                /* Refresh various stats */
+                HTS_STAT.stat_nsocket=back_nsoc(sback);
+                HTS_STAT.stat_errors=fspc(opt,NULL,"error");
+                HTS_STAT.stat_warnings=fspc(opt,NULL,"warning");
+                HTS_STAT.stat_infos=fspc(opt,NULL,"info");
+                HTS_STAT.nbk=backlinks_done(sback,opt->liens,opt->lien_tot,ptr);
+                HTS_STAT.nb=back_transferred(HTS_STAT.stat_bytes,sback);
+                /* Check */
+                {
+                  if (!RUN_CALLBACK7(opt, loop, sback->lnk, sback->count,-1,ptr,opt->lien_tot,(int) (time_local()-HTS_STAT.stat_timestart),&HTS_STAT)) {
+                    return -1;
+                  }
+                }
+              }
+              opt->state._hts_in_html_parsing = prev;
+            }
 
             /* Rock'in */
             current.adr[0] = current.fil[0] = '\0';
@@ -575,7 +563,7 @@ int url_savename(lien_adrfilsave *const afs,
                                 stop_looping = 1;
                               } else if (*mov_url) {
                                 const char *methode;
-
+                                
                                 if (!get_test_request)
                                   methode = BACK_ADD_TEST;      // tester avec HEAD
                                 else {
@@ -585,7 +573,31 @@ int url_savename(lien_adrfilsave *const afs,
                                                 current.adr, current.fil);
                                 }
                                 // Ajouter
-                                URLSAVENAME_WAIT_FOR_AVAILABLE_SOCKET();
+                                {
+                                  /// Wait for available socket
+                                  int prev = opt->state._hts_in_html_parsing;
+                                  while(back_pluggable_sockets_strict(sback, opt) <= 0) {
+                                    opt->state. _hts_in_html_parsing = 6;
+                                    /* Wait .. */
+                                    back_wait(sback,opt,cache,0);
+                                    /* Transfer rate */
+                                    engine_stats();
+                                    /* Refresh various stats */
+                                    HTS_STAT.stat_nsocket=back_nsoc(sback);
+                                    HTS_STAT.stat_errors=fspc(opt,NULL,"error");
+                                    HTS_STAT.stat_warnings=fspc(opt,NULL,"warning");
+                                    HTS_STAT.stat_infos=fspc(opt,NULL,"info");
+                                    HTS_STAT.nbk=backlinks_done(sback,opt->liens,opt->lien_tot,ptr);
+                                    HTS_STAT.nb=back_transferred(HTS_STAT.stat_bytes,sback);
+                                    /* Check */
+                                    {
+                                      if (!RUN_CALLBACK7(opt, loop, sback->lnk, sback->count,-1,ptr,opt->lien_tot,(int) (time_local()-HTS_STAT.stat_timestart),&HTS_STAT)) {
+                                        return -1;
+                                      }
+                                    }
+                                  }
+                                  opt->state._hts_in_html_parsing = prev;
+                                }
                                 if (back_add(sback, opt, cache, moved.adr, moved.fil, methode, referer_adr, referer_fil, 1) != -1) {        // OK
                                   hts_log_print(opt, LOG_DEBUG,
                                                 "(during prefetch) %s (%d) to link %s at %s%s",
@@ -1079,8 +1091,17 @@ int url_savename(lien_adrfilsave *const afs,
      */
 
     /* add name */
-    ADD_STANDARD_PATH;
-    ADD_STANDARD_NAME(0);
+    {  /* ajout nom */
+      char BIGSTK buff[HTS_URLMAXSIZE];
+      buff[0]='\0';
+      strncatbuff(buff,start_pos,nom_pos - start_pos);
+      url_savename_addstr(afs->save, buff);
+    }
+    {  /* ajout nom */
+      char BIGSTK buff[HTS_URLMAXSIZE];
+      standard_name(buff,dot_pos,nom_pos,fil_complete,0);
+      url_savename_addstr(afs->save, buff);\
+    }
 
   }
   //
@@ -1152,7 +1173,11 @@ int url_savename(lien_adrfilsave *const afs,
         }
         /*strcatbuff(save,a); */
         /* add name */
-        ADD_STANDARD_NAME(0);
+        {  /* ajout nom */\
+          char BIGSTK buff[HTS_URLMAXSIZE];\
+          standard_name(buff,dot_pos,nom_pos,fil_complete,(0));\
+          url_savename_addstr(afs->save, buff);\
+        }
       }
       break;
     case 99:{                  // 'codé' .. c'est un gadget
@@ -1200,7 +1225,11 @@ int url_savename(lien_adrfilsave *const afs,
          */
 
         /* add name */
-        ADD_STANDARD_NAME(0);
+        {  /* ajout nom */
+          char BIGSTK buff[HTS_URLMAXSIZE];
+          standard_name(buff, dot_pos, nom_pos, fil_complete, 0);
+          url_savename_addstr(afs->save, buff);
+        }
       }
       break;
     }
