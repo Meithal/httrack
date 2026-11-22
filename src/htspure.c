@@ -40,6 +40,7 @@ Please visit our Website: http://www.httrack.com
 # include <limits.h>
 #endif
 
+#include "htspure.h"
 
 /**
  * Pure functions that don't rely on httrack
@@ -48,27 +49,58 @@ Please visit our Website: http://www.httrack.com
  * They are not pure in the sense that they
  * are idempotent, but in that you can compile
  * this file without having to compile all
- * the rest of the library.
+ * the rest of the library. Idealy they should
+ * not be prefixed with `hts_` since they are
+ * general purpose, eg "pure"
  *
  * Author: Yvo Talvet
  */
+
+
+#define _X(code, message)   [code] = message,
+
+static const char* s_safe_path_error_messages[]= {
+  _SAFE_PATH_ERRORS
+};
+#undef _X
+#undef _SAFE_PATH_ERRORS
+
+
 //#define safe_path(size, buf, ...) (\
 //((buf[0]=0), /* verifie les chaines "toto" */\
 //static_assert(strlen(buf) > 1), /*verifie "" */  \
 //static_assert(buf[0] == 0), /*seul "\0" pourrait passer ce test, mais c'est improbable vu qu'on est les seuls a utiliser cette fonction */  \
 //safe_path_(size, buf, #__VA_ARGS__, __VA_ARGS__)))
 
-char * sizeof_voidstar = (char[]){sizeof(void*) + '0'};
+/* Avoid stupid DOS system folders/file such as 'nul' */
+/* Based on linux/fs/umsdos/mangle.c */
+static const char *hts_tbdev[] = {
+  "/prn", "/con", "/aux", "/nul",
+  "/lpt1", "/lpt2", "/lpt3", "/lpt4",
+  "/com1", "/com2", "/com3", "/com4",
+  "/clock$",
+  "/emmxxxx0", "/xmsxxxx0", "/setverxx",
+  ""
+};
 
 /** Cree des chemins pour chercher ou sauvegarder des fichiers en local,
- on veut des \ sur DOS et dérivés, / sur le reste, etc. */
-#define safe_path(size, buf, ...) do { \
+ on veut des \ sur DOS et dérivés, / sur le reste, etc.
+ 
+ Retourne le nombre de caracteres ecrit dans le buffer
+ Les erreurs sont passées
+ */
+#define safe_path(error, size, buf, ...) do { \
  static_assert(sizeof (buf) > sizeof(void*), "to keep from array decay, please provide an array buffer at least sizeof(void*)"); \
- (buf)[0]=0; /* extra protection against string litterals and bufers we cant write into */ \
- safe_path_((size), (buf), #__VA_ARGS__, __VA_ARGS__); } while (0)
-static int safe_path_(int size, char buf[static size], char* args, ...) {
+ assert((buf)[0]==0);  /* Document that we need a clean buffer */ \
+ (buf)[0] = 0; /* extra protection against string litterals and other buffers we cant write into */ \
+ safe_path_((error), (size), (buf), #__VA_ARGS__, __VA_ARGS__); } while (0)
+static int safe_path_(SAFE_PATH_ERROR_CODES * error, int size, char buf[static size], char* args, ...) {
   assert(size <= PATH_MAX && "buffer trop grand");
   
+  int written;
+  *error = SAFE_PATH_ERROR_OK;
+  
+  written = 0;
   /// On vérifie d'abord que les fragments de chemin sont correctement
   /// formatés
   va_list va;
@@ -76,22 +108,31 @@ static int safe_path_(int size, char buf[static size], char* args, ...) {
   {
     char *cur, *name, *prec;
     
-    prec = NULL, cur = args;
-    while((cur = strchr(cur, ','), cur?cur++:0)) {
+    cur = args;
+    do {
       name = va_arg(va, char*);
       assert(name && "null path?");
-      
-      if(prec != NULL && (name[0] == '/' || name[0] == '\\')) {
-        assert(0 && "Il faut mettre les / a la fin");
+      if(name == NULL) {
+        *error = SAFE_PATH_NO_PATH_GIVEN;
+        goto fail;
       }
-      prec = cur;
-    }
+      
+      if((name[0] == '/' || name[0] == '\\')) {
+        assert(0 && "Il faut mettre les / a la fin");
+        *error = SAFE_PATH_NO_ENDING_SLASH;
+        goto fail;
+      }
+    } while(cur && (cur = strchr(cur, ','), cur?cur++:0));
   }
   
   va_start(va, args);
-  int written = vsnprintf(buf, size, "%s%s", va);
+  written += vsnprintf(buf, size, "%s%s", va);
   va_end(va);
   assert(written < size && "string too long, malicious ?");
+  if(written >= size) {
+    *error = SAFE_PATH_TRUNCATION;
+    goto fail;
+  }
   int do_dos;
   do_dos = 0;
 #if HTS_DOSNAME
@@ -110,20 +151,35 @@ static int safe_path_(int size, char buf[static size], char* args, ...) {
       *c = '/'; // Unix-to-DOS style
     }
   }
-
-  return 0;
+  
+  if(0)
+    fail:;
+  
+  return written;
 }
 
-static char buf[PATH_MAX], too_long[PATH_MAX*2], too_short[10];
-static char small[4];
-static char const const_array[14];
+#define ERR(code) s_safe_path_error_messages[(code)]
+#define assert_test(error, exp) do {if(!(exp)) {fputs(ERR(error), stderr); return 1;}} while(0)
 
+
+#if !defined(HTS_TESTING_PURE)
 static
-int testing() {
+#endif
+int hts_testing_pure() {
+  static char buf[PATH_MAX], too_long[PATH_MAX*2], too_short[10];
+  static char small[4];
+  static char const const_array[14];
   
-  safe_path(sizeof buf, buf, "toto", "/tata");
+  SAFE_PATH_ERROR_CODES error;
+
+  safe_path(&error, sizeof buf, buf, "toto/", "tata");
   
-  puts(buf);
+  assert_test(error, error == SAFE_PATH_ERROR_OK && strcmp(buf, "toto/tata") == 0);
+  
+  safe_path(&error, sizeof buf, buf, NULL);
+  assert_test(error, error == SAFE_PATH_NO_PATH_GIVEN);
+  
+  
   
 #if defined(THIS_SHOULD_NOT_COMPILE)
   safe_path(sizeof const_array, const_array, "toto", "/tata");
@@ -135,9 +191,10 @@ int testing() {
   return 0;
 }
 
-#ifdef TESTING
+#ifdef HTS_TESTING
 int main() {
-  return testing();
+  return hts_testing_pure();
 }
 #endif
 
+#undef ERR
