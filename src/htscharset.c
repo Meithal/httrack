@@ -30,10 +30,9 @@ Please visit our Website: http://www.httrack.com
 /* Author: Xavier Roche                                         */
 /* ------------------------------------------------------------ */
 
-#include "htscharset.h"
-#include "htsbase.h"
 #include "punycode.h"
-#include "htssafe.h"
+
+#include "htscharset.h"
 
 #ifdef _WIN32
 #include <stddef.h>
@@ -549,7 +548,7 @@ char *hts_convertStringFromUTF8(const char *s, size_t size, const char *charset)
 
 #endif
 
-HTS_STATIC char *hts_getCharsetFromContentType(const char *mime) {
+static char *hts_getCharsetFromContentType(const char *mime) {
   /* text/html; charset=utf-8 */
   const char *const charset = "charset";
   char *pos = strstr(mime, charset);
@@ -916,12 +915,14 @@ int main(int argc, char **argv) {
     return NULL; \
   } \
 } while(0)
+
 #define ADD_BYTE(C) do { \
   if (capa == destSize) { \
     INCREASE_CAPA(); \
   } \
   dest[destSize++] = (C); \
 } while(0)
+
 #define FREE_BUFFER() do { \
   if (dest != NULL) { \
     free(dest); \
@@ -979,7 +980,7 @@ char *hts_convertStringUTF8ToIDNA(const char *s, size_t size) {
 #define WR(C) do { \
   if ((C) != -1) { \
     /* copy character */ \
-    assertf(segOutputSize < segSize); \
+  if(segOutputSize >= segSize) {free(dest); return NULL; } \
     segInt[segOutputSize++] = (C); \
   } \
   /* In case of error, abort. */ \
@@ -1000,7 +1001,11 @@ char *hts_convertStringUTF8ToIDNA(const char *s, size_t size) {
 
               /* ascii ? */
               if (c < 0x80) {
-                assertf(segOutputSize < segSize);
+                if (segOutputSize >= segSize) {
+                  FREE_BUFFER();
+                  return NULL;
+                  //assertf(segOutputSize < segSize); // seule dependance au reste
+                }
                 segInt[segOutputSize] = c;
                 if (c != 0) {
                   segOutputSize++;
