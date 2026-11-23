@@ -147,7 +147,7 @@ typedef struct lien_adrfilsave lien_adrfilsave;
 struct lien_adrfilsave {
   lien_adrfil af;
   char save[HTS_URLMAXSIZE];     // nom à sauver sur disque (avec chemin éventuel)
-  // remarque yt : douteux vu qu'une URL peut faire 2000 caracteres,
+  // remarque yt : douteux de mettre HTS_URLMAXSIZE vu qu'une URL peut faire 2000 caracteres,
   // alors que PATH_MAX est bien plus court (250 caracteres)
 };
 
@@ -275,7 +275,7 @@ char *hts_cancel_file_pop(httrackp * opt);
 int check_fatal_io_errno(void);
 int engine_stats(void);
 void host_ban(httrackp * opt, int ptr, struct_back * sback, const char *host);
-FILE *filecreate(filenote_strc * strct, const char *s);
+FILE *filecreate(filenote_strc * strct, const char *s, int keep_old);
 FILE *fileappend(filenote_strc * strct, const char *s);
 int filecreateempty(filenote_strc * strct, const char *filename);
 int filenote(filenote_strc * strct, const char *s, filecreate_params * params);

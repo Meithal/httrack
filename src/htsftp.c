@@ -692,7 +692,7 @@ int run_launch_ftp(FTPDownloadStruct * pStruct) {
           } else {
             file_notify(opt, back->url_adr, back->url_fil, back->url_sav, 1, 1,
                         0);
-            back->r.fp = filecreate(&opt->state.strc, back->url_sav);
+            back->r.fp = filecreate(&opt->state.strc, back->url_sav, !opt->prune_old);
           }
           strcpybuff(back->info, "receiving");
           if (back->r.fp != NULL) {

@@ -554,7 +554,7 @@ int verif_backblue(httrackp * opt, const char *base) {
       || (fsize_utf8(fcat(base, "backblue.gif")) !=
           HTS_DATA_BACK_GIF_LEN)) {
     FILE *fp =
-      filecreate(&opt->state.strc, fcat(base, "backblue.gif"));
+      filecreate(&opt->state.strc, fcat(base, "backblue.gif"), 0);
     opt->state.verif_backblue_done = 1;
     if (fp) {
       if (fwrite(HTS_DATA_BACK_GIF, HTS_DATA_BACK_GIF_LEN, 1, fp) !=
@@ -565,7 +565,7 @@ int verif_backblue(httrackp * opt, const char *base) {
     } else
       ret = 1;
 
-    fp = filecreate(&opt->state.strc, fcat(base, "fade.gif"));
+    fp = filecreate(&opt->state.strc, fcat(base, "fade.gif"), 0);
     if (fp) {
       if (fwrite(HTS_DATA_FADE_GIF, HTS_DATA_FADE_GIF_LEN, 1, fp) !=
           HTS_DATA_FADE_GIF_LEN)

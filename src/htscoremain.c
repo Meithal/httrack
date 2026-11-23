@@ -2085,6 +2085,9 @@ static int hts_main_internal(int argc, char **argv, httrackp * opt) {
                   com++;
                 }
                 break;
+              case 'x':     // effacer les anciennes versions des pages sauvegardées
+                  opt->prune_old = 1;
+                  break;
               case 'R':
                 {
                   char *name;

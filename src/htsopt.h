@@ -407,6 +407,8 @@ struct httrackp {
   int is_update;                // c'est une update (afficher "File updated...")
   int dir_topindex;             // reconstruire top index par la suite
   //
+  int prune_old;                // par defaut on conserve les anciennes versions des pages
+  //
   // callbacks
   t_hts_htmlcheck_callbacks *callbacks_fun;
   // store library handles

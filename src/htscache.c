@@ -848,7 +848,7 @@ static htsblk cache_readex_new(httrackp * opt, cache_back * cache,
               // Load data from cache (not from a disk file)
               else {
                 file_notify(opt, adr, fil, target_save, 1, 1, 1);       // data in cache
-                r.out = filecreate(&opt->state.strc, target_save);
+                r.out = filecreate(&opt->state.strc, target_save, 0);
 #if HDEBUG
                 printf("direct-disk: %s\n", target_save);
 #endif
@@ -1177,7 +1177,7 @@ static htsblk cache_readex_old(httrackp * opt, cache_back * cache,
               }
 
               if (!ok) {
-                r.out = filecreate(&opt->state.strc, save);
+                r.out = filecreate(&opt->state.strc, save, 0);
 #if HDEBUG
                 printf("direct-disk: %s\n", save);
 #endif

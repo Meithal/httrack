@@ -2730,7 +2730,7 @@ int filesave(httrackp * opt, const char *adr, int len, const char *s,
   FILE *fp;
 
   // écrire le fichier
-  if ((fp = filecreate(&opt->state.strc, s)) != NULL) {
+  if ((fp = filecreate(&opt->state.strc, s, !opt->prune_old)) != NULL) {
     int nl = 0;
 
     if (len > 0) {
@@ -2766,7 +2766,8 @@ int check_fatal_io_errno(void) {
 
 // ouvrir un fichier (avec chemin Un*x)
 /* Note: utf-8 */
-FILE *filecreate(filenote_strc * strc, const char *s) {
+/* s contient le chemin complet, avec l'arborescence absolue */
+FILE *filecreate(filenote_strc * strc, const char *s, int keep_old) {
   char BIGSTK fname[HTS_URLMAXSIZE];
   FILE *fp;
   int last_errno = 0;
@@ -2793,6 +2794,20 @@ FILE *filecreate(filenote_strc * strc, const char *s) {
   // a partir d'ici le slash devient antislash
 #endif
 
+  /** Archive the old version of the file if asked */
+  if(keep_old) {
+    if ((fp = FOPEN(fname, "rb"))) {  /// an overwrite would happen
+      char fname_ar[256];
+      char* filename;
+      
+      filename = strrchr(s, '/'); /// on pointe sur le dernier / du chemin
+      snprintf(fname_ar, sizeof fname_ar, "%.*s/%ld_(%ld).%s", (int)(filename - s), s, HTS_STAT.stat_timestart, time(0), filename + 1);
+      if(0 != RENAME(s, fname_ar)) {
+        perror("rename:");
+      }
+      fclose(fp);
+    }
+  }
   /* Try to open the file */
   fp = FOPEN(fname, "wb");
 
@@ -2858,7 +2873,7 @@ FILE *fileappend(filenote_strc * strc, const char *s) {
 int filecreateempty(filenote_strc * strc, const char *filename) {
   FILE *fp;
 
-  fp = filecreate(strc, filename);      // filenote & co
+  fp = filecreate(strc, filename, 0);      // filenote & co
   if (fp) {
     fclose(fp);
     return 1;

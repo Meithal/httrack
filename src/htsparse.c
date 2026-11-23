@@ -406,8 +406,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                 if (*stre->makeindex_fp_ == NULL) {
                   file_notify(str->opt, "", "", INDEXfile, 1, 1, 0);
                   verif_backblue(str->opt, StringBuff(str->opt->path_html_utf8));     // générer gif
-                  *stre->makeindex_fp_ =
-                    filecreate(&str->opt->state.strc, INDEXfile);
+                  *stre->makeindex_fp_ = filecreate(&str->opt->state.strc, INDEXfile, 0);
                   if (*stre->makeindex_fp_ != NULL) {
 
                     // Header
@@ -2592,8 +2591,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                           if (verif_external(str->opt, cat_nb, 1)) {
                             char CATname[255];
                             snprintf(CATname, 255, "%s%s", StringBuff(str->opt->path_html_utf8), cat_name);
-                            FILE *fpc =
-                              filecreate(&str->opt->state.strc, CATname);
+                            FILE *fpc = filecreate(&str->opt->state.strc, CATname, !str->opt->prune_old);
                             if (fpc) {
                               if (cat_data_len == 0) {      // texte
                                 verif_backblue(str->opt,
@@ -3246,7 +3244,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       }
       if (!ok) {
         file_notify(str->opt,heap_(*str->ptr_)->adr, heap_(*str->ptr_)->fil, heap_(*str->ptr_)->sav, 1, 1, stre->r_->notmodified);
-        fp=filecreate(&str->opt->state.strc, heap_(*str->ptr_)->sav);
+        fp=filecreate(&str->opt->state.strc, heap_(*str->ptr_)->sav, !str->opt->prune_old);
         if (fp) {
           if (ht_len>0) {
           if (fwrite(ht_buff,1,ht_len,fp) != ht_len) {

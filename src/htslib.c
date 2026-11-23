@@ -5516,6 +5516,8 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->state.exit_xh = 0;       // abort
   //
   opt->state.is_ended = 0;
+  
+  opt->prune_old = 0;           // on conserve les archives des anciennes pages par defaut
 
   /* Alocated buffers */
 

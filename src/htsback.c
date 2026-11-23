@@ -308,7 +308,7 @@ int back_cleanup_background(httrackp * opt, cache_back * cache,
                           filename);
           }
           /* Create file and serialize slot */
-          if ((fp = filecreate(NULL, filename)) != NULL) {
+          if ((fp = filecreate(NULL, filename, 0)) != NULL) {
             if (back_serialize(fp, &back[i]) == 0) {
               coucal_add_pvoid(sback->ready, back[i].url_sav, filename);
               filename = NULL;
@@ -2793,9 +2793,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                                           back[i].url_sav, 1, 1,
                                           back[i].r.notmodified);
                               back[i].r.compressed = 0;
-                              if ((back[i].r.out =
-                                   filecreate(&opt->state.strc,
-                                              back[i].url_sav)) == NULL) {
+                              if ((back[i].r.out = filecreate(&opt->state.strc,back[i].url_sav, 0)) == NULL) {
                                 last_errno = errno;
                               }
                             }
