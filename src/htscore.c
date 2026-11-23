@@ -2354,9 +2354,7 @@ void host_ban(httrackp * opt, int ptr,
   for(i = 0; i < back_max; i++) {
     if (back[i].status >= 0)    // réception OU prêt
       if (strfield2(back[i].url_adr, host)) {
-#if HTS_DEBUG_CLOSESOCK
         DEBUG_W("host control: deletehttp\n");
-#endif
         back[i].status = 0;     // terminé
         back_set_finished(sback, i);
         if (back[i].r.soc != INVALID_SOCKET)
@@ -2368,7 +2366,7 @@ void host_ban(httrackp * opt, int ptr,
                       back[i].url_fil);
       }
   }
-
+  
   // effacer liens
   //l=strlen(host);
   for(i = 0; i < opt->lien_tot; i++) {

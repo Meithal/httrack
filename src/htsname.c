@@ -87,7 +87,7 @@ static void cleanEndingSpaceOrDot(char *s) {
         j = lastWriteEnd;
       }
     }
-     
+    
     if (i != j) {
       s[j] = s[i];
     }

@@ -4020,9 +4020,9 @@ int hts_mirror_wait_for_next_file(htsmoduleStruct * str,
               if ((str->sback->lnk[i].status > 0)) {
                 if (strcmp(str->sback->lnk[i].url_sav, s) == 0) {  // ok trouvé
                   if (str->sback->lnk[i].status != 1000) {
-#if HTS_DEBUG_CLOSESOCK
+
                     DEBUG_W("user cancel: deletehttp\n");
-#endif
+
                     if (str->sback->lnk[i].r.soc != INVALID_SOCKET)
                       deletehttp(&str->sback->lnk[i].r);
                     str->sback->lnk[i].r.soc = INVALID_SOCKET;

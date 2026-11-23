@@ -88,7 +88,7 @@ HTSEXT_API htsErrorCallback hts_get_error_callback(void);
 #define assertf(exp) assertf_(exp, __FILE__, __LINE__)
 
 static HTS_UNUSED void log_abort_(const char *msg, const char *file, int line) {
-  fprintf(stderr, "%s failed at %s:%d\n", msg, file, line);
+  fprintf(stderr, "ABORT: %s failed at %s:%d\n", msg, file, line);
   fflush(stderr);
 }
 
@@ -159,7 +159,7 @@ static HTS_UNUSED void htssafe_compile_time_check_(void) {
  * Copy characters from "B" to "A".
  * If "A" is a char[] variable whose size is not sizeof(char*), then the size 
  * is assumed to be the capacity of this array.
- * TODO URGENT: supprimmer cette macro
+ * TODO URGENT: supprimmer toutes ces macros
  */
 #define strcpybuff(A, B) \
   ( HTS_IS_NOT_CHAR_BUFFER(A) \

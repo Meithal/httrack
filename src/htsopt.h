@@ -331,7 +331,7 @@ struct httrackp {
   float maxconn;                // nombre max de connexions/s
   int waittime;                 // démarrage programmé
   int cache;                    // génération d'un cache
-  //int aff_progress;     // barre de progression
+  // int aff_progress;     // barre de progression
   int shell;                    // gestion d'un shell par pipe stdin/stdout
   t_proxy proxy;                // configuration du proxy
   int savename_83;              // conversion 8-3 pour les noms de fichiers

@@ -476,17 +476,23 @@ static const t_htsboundary htsboundary = 0xDEADBEEF;
 
 // Débuggage de contrôle
 #if HTS_DEBUG_CLOSESOCK
-#define _HTS_WIDE 1
+# define _HTS_WIDE 1
 #endif
-#if HTS_WIDE_DEBUG
-#define _HTS_WIDE 1
-#endif
-#if _HTS_WIDE
-extern FILE *DEBUG_fp;
 
-#define DEBUG_W(A)  { if (DEBUG_fp==NULL) DEBUG_fp=fopen("bug.out","wb"); fprintf(DEBUG_fp,":>"A); fflush(DEBUG_fp); }
-#undef _
-#define _ ,
+#if HTS_WIDE_DEBUG
+# define _HTS_WIDE 1
+#endif
+
+#if !_HTS_WIDE
+  extern FILE *DEBUG_fp;
+
+# define DEBUG_W(A)  { if (DEBUG_fp==NULL) DEBUG_fp=fopen("bug.out","wb"); fprintf(DEBUG_fp,":>"A); fflush(DEBUG_fp); }
+# undef _
+# define _ ,
+#endif
+
+#if !defined( DEBUG_W)
+# define DEBUG_W(A) (void)0
 #endif
 
 #endif

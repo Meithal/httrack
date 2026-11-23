@@ -2114,9 +2114,8 @@ htsblk http_test(httrackp * opt, const char *adr, const char *fil, char *loc) {
       strcpybuff(retour.msg, "Timeout While Testing");
     }
 
-#if HTS_DEBUG_CLOSESOCK
     DEBUG_W("http_test: deletehttp\n");
-#endif
+
     deletehttp(&retour);
     retour.soc = INVALID_SOCKET;
   }
@@ -2206,16 +2205,16 @@ T_SOC newhttp(httrackp * opt, const char *_iadr, htsblk * retour, int port,
 #if HDEBUG
     printf("socket\n");
 #endif
-#if HTS_WIDE_DEBUG
+
     DEBUG_W("socket\n");
-#endif
+
     soc = (T_SOC) socket(SOCaddr_sinfamily(server), SOCK_STREAM, 0);
     if (retour != NULL) {
       retour->debugid = HTS_STAT.stat_sockid++;
     }
-#if HTS_WIDE_DEBUG
+
     DEBUG_W("socket()=%d\n" _(int) soc);
-#endif
+
     if (soc == INVALID_SOCKET) {
       if (retour) {
 #ifdef _WIN32
@@ -2289,9 +2288,8 @@ T_SOC newhttp(httrackp * opt, const char *_iadr, htsblk * retour, int port,
 #endif
     HTS_STAT.last_connect = mtime_local();
 
-#if HTS_WIDE_DEBUG
     DEBUG_W("connect\n");
-#endif
+
     if (connect(soc, &SOCaddr_sockaddr(server), SOCaddr_size(server)) != 0) {
       // bloquant
       if (waitconnect) {
@@ -2316,9 +2314,8 @@ T_SOC newhttp(httrackp * opt, const char *_iadr, htsblk * retour, int port,
         return INVALID_SOCKET;
       }
     }
-#if HTS_WIDE_DEBUG
+
     DEBUG_W("connect done\n");
-#endif
 
 #if HDEBUG
     printf("connexion établie\n");
@@ -2519,9 +2516,9 @@ void fil_simplifie(char *f) {
 
 // fermer liaison fichier ou socket
 void deletehttp(htsblk * r) {
-#if HTS_DEBUG_CLOSESOCK
+
   DEBUG_W("deletehttp: (htsblk*) 0x%p\n" _(void *)r);
-#endif
+
 #if HTS_USEOPENSSL
   /* Free OpenSSL structures */
   if (r->ssl_con) {
@@ -2530,6 +2527,7 @@ void deletehttp(htsblk * r) {
     r->ssl_con = NULL;
   }
 #endif
+  
   if (r->soc != INVALID_SOCKET) {
     if (r->is_file) {
       if (r->fp)
@@ -2560,9 +2558,9 @@ int deleteaddr(htsblk * r) {
 // fermer une socket
 void deletesoc(T_SOC soc) {
   if (soc != INVALID_SOCKET && soc != LOCAL_SOCKET_ID) {
-#if HTS_WIDE_DEBUG
+
     DEBUG_W("close %d\n" _(int) soc);
-#endif
+
 #ifdef _WIN32
     if (closesocket(soc) != 0) {
       int err = WSAGetLastError();
@@ -2576,9 +2574,8 @@ void deletesoc(T_SOC soc) {
       fprintf(stderr, "* error closing socket %d: %s\n", soc, strerror(err));
     }
 #endif
-#if HTS_WIDE_DEBUG
+
     DEBUG_W(".. done\n");
-#endif
   }
 }
 
@@ -3287,6 +3284,7 @@ int ishtml(httrackp * opt, const char *fil) {
   /* Search for known ext */
   for(a = fil_noquery + strlen(fil_noquery) - 1;
       *a != '.' && *a != '/' && a > fil_noquery; a--) {}
+  
   if (*a == '.') {              // a une extension
     char BIGSTK fil_noquery_[HTS_URLMAXSIZE];
     char *b;
@@ -4486,9 +4484,9 @@ int hts_read(htsblk * r, char *buff, int size) {
 
   //  return read(soc,buff,size);
   if (r->is_file) {
-#if HTS_WIDE_DEBUG
-    DEBUG_W("read(%p, %d, %d)\n" _(void *)buff _(int) size _(int) r->fp);
-#endif
+
+    DEBUG_W("read(%p, %d, %d)\n" _(void *)buff _(int) size _(int)fileno(r->fp));
+
     if (r->fp) {
       retour = (int) fread(buff, 1, size, r->fp);
       if (retour == 0)  // can happen with directories (!)
@@ -4496,12 +4494,12 @@ int hts_read(htsblk * r, char *buff, int size) {
     } else
       retour = READ_ERROR;
   } else {
-#if HTS_WIDE_DEBUG
+
     DEBUG_W("recv(%d, %p, %d)\n" _(int) r->soc _(void *)buff _(int) size);
 
     if (r->soc == INVALID_SOCKET)
-      printf("!!WIDE_DEBUG ERROR, soc==INVALID hts_read\n");
-#endif
+      DEBUG_W("!!WIDE_DEBUG ERROR, soc==INVALID hts_read\n");
+
     //HTS_TOTAL_RECV_CHECK(size);         // Diminuer au besoin si trop de données reçues
 #if HTS_USEOPENSSL
     if (r->ssl) {
@@ -4533,9 +4531,9 @@ int hts_read(htsblk * r, char *buff, int size) {
 #if HTS_USEOPENSSL
   }
 #endif
-#if HTS_WIDE_DEBUG
+
   DEBUG_W("recv/read done (%d bytes)\n" _(int) retour);
-#endif
+
   return (int)retour;
 }
 
@@ -4726,9 +4724,7 @@ static SOCaddr* hts_dns_resolve_(httrackp * opt, const char *_iadr,
 
     sa = hts_dns_resolve_nocache2(iadr, addr, error);     // calculer IP host
 
-#if HTS_WIDE_DEBUG
     DEBUG_W("gethostbyname done\n");
-#endif
 
     /* attempt to store new entry */
     cache->next = malloct(sizeof(t_dnscache) + iadr_len);

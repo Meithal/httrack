@@ -35,14 +35,14 @@ Please visit our Website: http://www.httrack.com
 #define HTS_INTERNAL_BYTECODE
 
 /* specific definitions */
+#include <time.h>
+#include <ctype.h>
+
 #include "htsnet.h"
 #include "htsbasenet.h"
 #include "htscore.h"
-#include <time.h>
-#include <ctype.h>
 /* END specific definitions */
 
-#include "htsback.h"
 
 //#ifdef _WIN32
 #include "htsftp.h"
@@ -60,6 +60,8 @@ Please visit our Website: http://www.httrack.com
 #endif
 #else
 #endif
+
+#include "htsback.h"
 
 #define VT_CLREOL       "\33[K"
 
@@ -1293,9 +1295,7 @@ int back_delete(httrackp * opt, cache_back * cache, struct_back * sback,
 #if DEBUG_CHECKINT
     _CHECKINT(&back[p], "Appel back_delete")
 #endif
-#if HTS_DEBUG_CLOSESOCK
-      DEBUG_W("back_delete: #%d\n" _(int) p);
-#endif
+    DEBUG_W("back_delete: #%d\n" _(int) p);
 
     // Finalize
     if (!back[p].finalized) {
@@ -1342,9 +1342,7 @@ int back_clear_entry(lien_back * back) {
   if (back != NULL) {
     // Libérer tous les sockets, handles, buffers..
     if (back->r.soc != INVALID_SOCKET) {
-#if HTS_DEBUG_CLOSESOCK
       DEBUG_W("back_delete: deletehttp\n");
-#endif
       deletehttp(&back->r);
       back->r.soc = INVALID_SOCKET;
     }
@@ -2328,8 +2326,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
   int busy_state = 0;           // pas de connexions
   int max_loop;                 // nombre de boucles max à parcourir..
   int max_loop_chk = 0;
-  long mod_random =
-    (time_local() + HTS_STAT.HTS_TOTAL_RECV);
+  long mod_random = (time_local() + HTS_STAT.HTS_TOTAL_RECV);
 
   // max. number of loops
   max_loop = 8;
@@ -2455,13 +2452,9 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
 #endif
 
       // poller les sockets-attention au noyau sous Unix..
-#if HTS_WIDE_DEBUG
       DEBUG_W("select\n");
-#endif
       select((int) nfds, &fds, &fds_c, &fds_e, &tv);
-#if HTS_WIDE_DEBUG
       DEBUG_W("select done\n");
-#endif
     }
     // maximum data which can be received for a socket, if limited
     if (nsockets) {
@@ -2491,9 +2484,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
 
             if (err) {
               if (back[i].r.soc != INVALID_SOCKET) {
-#if HTS_DEBUG_CLOSESOCK
                 DEBUG_W("back_wait: deletehttp\n");
-#endif
                 deletehttp(&back[i].r);
               }
               back[i].r.soc = INVALID_SOCKET;
@@ -2663,9 +2654,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
             back[i].status = STATUS_READY;      // fini, erreur
             back_set_finished(sback, i);
             if (back[i].r.soc != INVALID_SOCKET) {
-#if HTS_DEBUG_CLOSESOCK
               DEBUG_W("back_wait(2): deletehttp\n");
-#endif
               deletehttp(&back[i].r);
             }
             back[i].r.soc = INVALID_SOCKET;
@@ -2852,9 +2841,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                             else
                               back[i].r.statuscode = STATUSCODE_TEST_OK;        // "TEST OK"
                             if (back[i].r.soc != INVALID_SOCKET) {
-#if HTS_DEBUG_CLOSESOCK
                               DEBUG_W("back_wait(3): deletehttp\n");
-#endif
                               deletehttp(&back[i].r);
                             }
                             back[i].r.soc = INVALID_SOCKET;
@@ -2961,9 +2948,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
             }
             // Close socket
             if (back[i].r.soc != INVALID_SOCKET) {
-#if HTS_DEBUG_CLOSESOCK
               DEBUG_W("back_wait(4): deletehttp\n");
-#endif
               /*KA deletehttp(&back[i].r); */
               back_maydeletehttp(opt, cache, sback, i);
             }
@@ -3138,9 +3123,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                     }
                   }
                   if (back[i].r.soc != INVALID_SOCKET) {
-#if HTS_DEBUG_CLOSESOCK
                     DEBUG_W("back_wait(5): deletehttp\n");
-#endif
                     /* Error */
                     if (chunk_size < 0) {
                       deletehttp(&back[i].r);
@@ -3472,10 +3455,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                                 if (!is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_fil)) {  // pas HTML
                                   if (back[i].range_req_size > 0) {   // but Range: requested
                                     if (back[i].range_req_size == back[i].r.totalsize) {      // And same size
-#if HTS_DEBUG_CLOSESOCK
-                                        DEBUG_W
-                                          ("back_wait(skip_range): deletehttp\n");
-#endif
+                                      DEBUG_W("back_wait(skip_range): deletehttp\n");
                                       deletehttp(&back[i].r);
                                       back[i].r.soc = INVALID_SOCKET;
                                       back[i].status = STATUS_READY;  // READY
@@ -3530,9 +3510,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                   if (back[i].head_request) {
                     hts_log_print(opt, LOG_DEBUG, "Tested file: %s%s",
                                   back[i].url_adr, back[i].url_fil);
-#if HTS_DEBUG_CLOSESOCK
                     DEBUG_W("back_wait(head request): deletehttp\n");
-#endif
                     // Couper connexion
                     if (!back[i].http11) {      /* NO KA */
                       deletehttp(&back[i].r);
@@ -3545,9 +3523,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                   else if (back[i].r.statuscode == HTTP_NOT_MODIFIED) { // document à jour dans le cache
                     // lire dans le cache
                     // ** NOTE: pas de vérif de la taille ici!!
-#if HTS_DEBUG_CLOSESOCK
                     DEBUG_W("back_wait(file is not modified): deletehttp\n");
-#endif
                     /* clear everything but connection: switch, close, and reswitch */
                     {
                       htsblk tmp;
@@ -3612,10 +3588,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                              || (back[i].r.statuscode == 412)
                              || (back[i].r.statuscode == 416)
                     ) {         // Ne pas prendre le html, erreurs connues et gérées
-#if HTS_DEBUG_CLOSESOCK
-                    DEBUG_W
-                      ("back_wait(301,302,303,307,412,416..): deletehttp\n");
-#endif
+                    DEBUG_W("back_wait(301,302,303,307,412,416..): deletehttp\n");
                     // Couper connexion
                     /*KA deletehttp(&back[i].r); back[i].r.soc=INVALID_SOCKET; */
                     back_maydeletehttp(opt, cache, sback, i);
@@ -3723,10 +3696,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                       // Erreur?
                       if (back[i].status == STATUS_READY) {
                         if (back[i].r.soc != INVALID_SOCKET) {
-#if HTS_DEBUG_CLOSESOCK
-                          DEBUG_W
-                            ("back_wait(206 solve problems): deletehttp\n");
-#endif
+                          DEBUG_W("back_wait(206 solve problems): deletehttp\n");
                           deletehttp(&back[i].r);
                         }
                         back[i].r.soc = INVALID_SOCKET;
@@ -3778,9 +3748,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                       } else {  // mode test, ne pas passer en 1!!
                         back[i].status = STATUS_READY;  // READY
                         back_set_finished(sback, i);
-#if HTS_DEBUG_CLOSESOCK
                         DEBUG_W("back_wait(test ok): deletehttp\n");
-#endif
                         deletehttp(&back[i].r);
                         back[i].r.soc = INVALID_SOCKET;
                         if (back[i].r.statuscode == HTTP_OK) {
@@ -3857,9 +3825,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
               hts_log_print(opt, LOG_DEBUG, "connection timed out for %s%s", back[i].url_adr,
                 back[i].url_fil);
               if (back[i].r.soc != INVALID_SOCKET) {
-#if HTS_DEBUG_CLOSESOCK
                 DEBUG_W("back_wait(timeout): deletehttp\n");
-#endif
                 deletehttp(&back[i].r);
               }
               back[i].r.soc = INVALID_SOCKET;
@@ -3878,9 +3844,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                   back[i].status = STATUS_READY;        // terminé
                   back_set_finished(sback, i);
                   if (back[i].r.soc != INVALID_SOCKET) {
-#if HTS_DEBUG_CLOSESOCK
                     DEBUG_W("back_wait(rateout): deletehttp\n");
-#endif
                     deletehttp(&back[i].r);
                   }
                   back[i].r.soc = INVALID_SOCKET;
@@ -3896,6 +3860,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
     max_loop--;
     max_loop_chk++;
   } while((busy_state) && (busy_recv) && (max_loop > 0));
+  
   if ((!busy_recv) && (!busy_state)) {
     if (max_loop_chk >= 1) {
       Sleep(10);                // un tite pause pour éviter les lag..

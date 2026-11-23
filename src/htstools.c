@@ -489,8 +489,8 @@ void longfile_to_83(int mode, char *n83, char *save) {
   for(i = 0, j = 0; save[i] != 0; i++) {
     char a = save[i];
 
-    if (a >= 'a' && a <= 'z') {
-      a -= 'a' - 'A';
+    if (islower(a)) {
+      a = toupper(a);
     } else
       if (!
           ((a >= 'A' && a <= 'Z') || (a >= '0' && a <= '9') || a == '_'
@@ -1028,7 +1028,6 @@ HTSEXT_API char *hts_getcategories(char *path, int type) {
             StringCat(profiles, hts_findgetname(h));
           }
         }
-
       }
     } while(hts_findnext(h));
     hts_findclose(h);
