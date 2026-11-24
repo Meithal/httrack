@@ -278,12 +278,12 @@ int ident_url_relatif(const char *lien, const char *origin_adr,
     char *const a = jump_identification(adrfil->adr);
     // Non-ASCII characters (theorically forbidden, but browsers are lenient)
     if (!hts_isStringAscii(a, strlen(a))) {
-      char *const idna = hts_convertStringUTF8ToIDNA(a, strlen(a));
-      if (idna != NULL) {
+      char idna[HTS_URLMAXSIZE];
+      int read = hts_utf8stoIDNA(a, strlen(a), sizeof idna, idna);
+      if (idna > 0) {
         if (strlen(idna) < HTS_URLMAXSIZE) {
           strcpybuff(a, idna);
         }
-        free(idna);
       }
     }
   }

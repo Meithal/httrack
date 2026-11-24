@@ -98,9 +98,9 @@ Please visit our Website: http://www.httrack.com
 #endif
 
 // Debugging
-#if _HTS_WIDE
+//#if _HTS_WIDE
 FILE *DEBUG_fp = NULL;
-#endif
+//#endif
 
 /* variables globales */
 int _DEBUG_HEAD;

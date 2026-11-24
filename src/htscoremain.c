@@ -2272,10 +2272,10 @@ static int hts_main_internal(int argc, char **argv, httrackp * opt) {
                 break;
               case '4':  // IDNA encoder: httrack -#4 "www.café.com"
                 if (++na < argc) {
-                  char *s = hts_convertStringUTF8ToIDNA(argv[na], strlen(argv[na]));
-                  if (s != NULL) {
-                    printf("%s\n", s);
-                    free(s);
+                  char idna[LIMIT_FULL_DOMAIN];
+                  int written = hts_utf8stoIDNA(argv[na], strlen(argv[na]), sizeof idna, idna);
+                  if (written) {
+                    puts(idna);
                   } else {
                     fprintf(stderr, "invalid string '%s'\n", argv[na]);
                   }
@@ -2289,10 +2289,10 @@ static int hts_main_internal(int argc, char **argv, httrackp * opt) {
                 break;
               case '5':  // IDNA encoder: httrack -#5
                 if (++na < argc) {
-                  char *s = hts_convertStringIDNAToUTF8(argv[na], strlen(argv[na]));
-                  if (s != NULL) {
-                    printf("%s\n", s);
-                    free(s);
+                  char idna[LIMIT_FULL_DOMAIN];
+                  int written = hts_IDNAstoUtf8(argv[na], strlen(argv[na]), sizeof idna, idna);
+                  if (written > 0) {
+                    puts(idna);
                   } else {
                     fprintf(stderr, "invalid string '%s'\n", argv[na]);
                   }

@@ -429,7 +429,7 @@ void *hts_get_callback(t_hts_htmlcheck_callbacks * callbacks,
 HTS_STATIC int strfield(const char *f, const char *s) {
   int r = 0;
 
-  while(streql(*f, *s) && ((*f) != 0) && ((*s) != 0)) {
+  while(streql(*f, *s) && !(*f == 0 || *s == 0)) {
     f++;
     s++;
     r++;

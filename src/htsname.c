@@ -102,6 +102,9 @@ static void cleanEndingSpaceOrDot(char *s) {
 
 // forme le nom du fichier à sauver (save) à partir de fil et adr
 // système intelligent, qui renomme en cas de besoin (exemple: deux INDEX.HTML et index.html)
+// essaye de deviner le type de contenu distant pour choisir une bonne extension de fichier
+// quite a aller probe le serveur pour en savoir plus, on cree le fichier avant de faire
+// la requete pour pouvoir commencer a ecrire dedans et pouvoir reprendre le telechargement
 int url_savename(lien_adrfilsave *const afs,
                  lien_adrfil *const former,
                  const char *referer_adr, const char *referer_fil, 
@@ -132,6 +135,8 @@ int url_savename(lien_adrfilsave *const afs,
   const char *normadr = adr;
   const char *normfil = fil_complete;
   const char *const print_adr = jump_protocol_const(adr);
+  char punycode_decoded[HTS_URLMAXSIZE];
+  char const * final_adr;
   const char *start_pos = NULL, *nom_pos = NULL, *dot_pos = NULL;     // Position nom et point
 
   // pour changement d'extension ou de nom (content-disposition)
@@ -156,7 +161,8 @@ int url_savename(lien_adrfilsave *const afs,
     max_char = 8;
     break;
   }
-
+  
+  
   // normalize the URL:
   // www.foo.com -> foo.com
   // www-42.foo.com -> foo.com
@@ -190,6 +196,18 @@ int url_savename(lien_adrfilsave *const afs,
     protocol = PROTOCOL_HTTP;
   }
 
+  /* Declare adr (IDNA-decoded if necessary) */
+  punycode_decoded[0] = 0;
+  if(hts_isStringIDNA(print_adr, strlen(print_adr))) {
+    hts_IDNAstoUtf8(print_adr, strlen(print_adr), sizeof punycode_decoded, punycode_decoded);
+  }
+  final_adr = print_adr;
+  if(protocol == PROTOCOL_FILE) {
+    final_adr = "file";
+  } else if (punycode_decoded[0] && (protocol == PROTOCOL_HTTP || protocol == PROTOCOL_HTTPS)) {
+    final_adr = punycode_decoded;
+  }
+
   // court-circuit pour lien primaire
   if (strnotempty(adr) == 0) {
     if (strcmp(fil_complete, "primary") == 0) {
@@ -197,29 +215,6 @@ int url_savename(lien_adrfilsave *const afs,
       return 0;
     }
   }
-
-  /* Declare adr (IDNA-decoded if necessary) */
-#define DECLARE_ADR(FINAL_ADR) \
-  char *idna_adr =\
-    /* http or https */\
-    (\
-    protocol == PROTOCOL_HTTP\
-    || protocol == PROTOCOL_HTTPS \
-    )\
-    /* and contains IDNA */\
-    && hts_isStringIDNA(adr_complete, strlen(print_adr))\
-    ? hts_convertStringIDNAToUTF8(print_adr, strlen(print_adr))\
-    : NULL;\
-  const char *const FINAL_ADR = idna_adr != NULL \
-    ? idna_adr : ( protocol == PROTOCOL_FILE ? "file" : print_adr )
-
-  /* Release adr */
-#define RELEASE_ADR() do {\
-  if (idna_adr != NULL) {\
-    free(idna_adr);\
-    idna_adr = NULL;\
-  }\
-} while(0)
 
   // vérifier que le nom n'a pas déja été calculé (si oui le renvoyer tel que)
   // vérifier que le nom n'est pas déja pris...
@@ -321,9 +316,7 @@ int url_savename(lien_adrfilsave *const afs,
   if (is_html < 0 && opt->check_type && !ext_chg) {
     int ishtest = 0;
 
-    if (protocol != PROTOCOL_FILE
-        && protocol != PROTOCOL_FTP
-      ) {
+    if (protocol != PROTOCOL_FILE && protocol != PROTOCOL_FTP) {
       // tester type avec requète HEAD si on ne connait pas le type du fichier
       if (!((opt->check_type == 1) && (fil[strlen(fil) - 1] == '/')))   // slash doit être html?
         if (opt->savename_delayed == 2 || (ishtest = ishtml(opt, fil)) < 0) {   // on ne sait pas si c'est un html ou un fichier..
@@ -465,14 +458,12 @@ int url_savename(lien_adrfilsave *const afs,
             /* Rock'in */
             current.adr[0] = current.fil[0] = '\0';
             opt->state._hts_in_html_parsing = 2;        // test
-            hts_log_print(opt, LOG_DEBUG, "Testing link type %s%s",
-                          adr_complete, fil_complete);
+            hts_log_print(opt, LOG_DEBUG, "Testing link type %s%s", adr_complete, fil_complete);
             strcpybuff(current.adr, adr_complete);
             strcpybuff(current.fil, fil_complete);
             // ajouter dans le backing le fichier en mode test
             // savename: rien car en mode test
-            if (back_add
-                (sback, opt, cache, current.adr, current.fil, BACK_ADD_TEST,
+            if (back_add(sback, opt, cache, current.adr, current.fil, BACK_ADD_TEST,
                  referer_adr, referer_fil, 1) != -1) {
               int b;
 
@@ -511,135 +502,143 @@ int url_savename(lien_adrfilsave *const afs,
                     back_delete(opt, cache, sback, b);  // cancel test
                     stop_looping = 1;
                   }
-                  // traitement des 304,303..
-                  if (back[b].status <= 0) {
-                    if (HTTP_IS_REDIRECT(back[b].r.statuscode)) {       // agh moved.. un tit tour de plus
-                      if ((petits_tours < 5) && former != NULL) { // on va pas tourner en rond non plus!
-                        if (strnotempty(back[b].r.location)) {    // location existe!
-                          char BIGSTK mov_url[HTS_URLMAXSIZE];
-                          lien_adrfil moved;
-                          mov_url[0] = moved.adr[0] = moved.fil[0] = '\0';
-                          //
-                          strcpybuff(mov_url, back[b].r.location);      // copier URL
-                          if (ident_url_relatif
-                              (mov_url, current.adr, current.fil, &moved) >= 0) {
-                            // si non bouclage sur soi même, ou si test avec GET non testé
-                            if ((strcmp(moved.adr, current.adr))
-                                || (strcmp(moved.fil, current.fil))
-                                || (get_test_request == 0)) {
-                              // bouclage?
-                              if ((!strcmp(moved.adr, current.adr))
-                                  && (!strcmp(moved.fil, current.fil)))
-                                get_test_request = 1;   // faire requète avec GET
-
-                              // recopier former->adr/fil?
-                              if (former != NULL) {
-                                if (strnotempty(former->adr) == 0) {     // Pas déja noté
-                                  strcpybuff(former->adr, current.adr);
-                                  strcpybuff(former->fil, current.fil);
-                                }
-                              }
-                              // check explicit forbidden - don't follow 3xx in this case
-                              {
-                                int set_prio_to = 0;
-
-                                if (hts_acceptlink(opt, ptr, moved.adr, moved.fil, NULL, NULL, &set_prio_to, NULL) == 1) { /* forbidden */
-                                  has_been_moved = 1;
-                                  back_maydelete(opt, cache, sback, b); // ok
-                                  strcpybuff(current.adr, moved.adr);
-                                  strcpybuff(current.fil, moved.fil);
-                                  mov_url[0] = '\0';
-                                  stop_looping = 1;
-                                }
-                              }
-
-                              // ftp: stop!
-                              if (strfield(mov_url, "ftp://")
-                                ) {     // ftp, ok on arrête
-                                has_been_moved = 1;
-                                back_maydelete(opt, cache, sback, b);   // ok
-                                strcpybuff(current.adr, moved.adr);
-                                strcpybuff(current.fil, moved.fil);
-                                stop_looping = 1;
-                              } else if (*mov_url) {
-                                const char *methode;
-                                
-                                if (!get_test_request)
-                                  methode = BACK_ADD_TEST;      // tester avec HEAD
-                                else {
-                                  methode = BACK_ADD_TEST2;     // tester avec GET
-                                  hts_log_print(opt, LOG_WARNING,
-                                                "Loop with HEAD request (during prefetch) at %s%s",
-                                                current.adr, current.fil);
-                                }
-                                // Ajouter
-                                {
-                                  /// Wait for available socket
-                                  int prev = opt->state._hts_in_html_parsing;
-                                  while(back_pluggable_sockets_strict(sback, opt) <= 0) {
-                                    opt->state. _hts_in_html_parsing = 6;
-                                    /* Wait .. */
-                                    back_wait(sback,opt,cache,0);
-                                    /* Transfer rate */
-                                    engine_stats();
-                                    /* Refresh various stats */
-                                    HTS_STAT.stat_nsocket=back_nsoc(sback);
-                                    HTS_STAT.stat_errors=fspc(opt,NULL,"error");
-                                    HTS_STAT.stat_warnings=fspc(opt,NULL,"warning");
-                                    HTS_STAT.stat_infos=fspc(opt,NULL,"info");
-                                    HTS_STAT.nbk=backlinks_done(sback,opt->liens,opt->lien_tot,ptr);
-                                    HTS_STAT.nb=back_transferred(HTS_STAT.stat_bytes,sback);
-                                    /* Check */
-                                    {
-                                      if (!RUN_CALLBACK7(opt, loop, sback->lnk, sback->count,-1,ptr,opt->lien_tot,(int) (time_local()-HTS_STAT.stat_timestart),&HTS_STAT)) {
-                                        return -1;
-                                      }
-                                    }
-                                  }
-                                  opt->state._hts_in_html_parsing = prev;
-                                }
-                                if (back_add(sback, opt, cache, moved.adr, moved.fil, methode, referer_adr, referer_fil, 1) != -1) {        // OK
-                                  hts_log_print(opt, LOG_DEBUG,
-                                                "(during prefetch) %s (%d) to link %s at %s%s",
-                                                back[b].r.msg,
-                                                back[b].r.statuscode,
-                                                back[b].r.location, current.adr,
-                                                current.fil);
-
-                                  // libérer emplacement backing actuel et attendre le prochain
-                                  back_maydelete(opt, cache, sback, b);
-                                  strcpybuff(current.adr, moved.adr);
-                                  strcpybuff(current.fil, moved.fil);
-                                  b =
-                                    back_index(opt, sback, current.adr, current.fil,
-                                               methode);
-                                  if (!get_test_request)
-                                    has_been_moved = 1; // sinon ne pas forcer has_been_moved car non déplacé
-                                  petits_tours++;
-                                  //
-                                } else {        // sinon on fait rien et on s'en va.. (ftp etc)
-                                  hts_log_print(opt, LOG_DEBUG,
-                                                "Warning: Savename redirect backing error at %s%s",
-                                                moved.adr, moved.fil);
-                                }
-                              }
-                            } else {
-                              hts_log_print(opt, LOG_WARNING,
-                                            "Unable to test %s%s (loop to same filename)",
-                                            adr_complete, fil_complete);
-                            }
-
-                          }
-                        }
-                      } else {  // arrêter les frais
-                        hts_log_print(opt, LOG_WARNING,
-                                      "Unable to test %s%s (loop)",
-                                      adr_complete, fil_complete);
-                      }
-                    }           // ok, leaving
+                  
+                  if (back[b].status > 0) {
+                    continue;
                   }
-                } while(!stop_looping && back[b].status > 0
-                        && back[b].status < 1000);
+                  // traitement des 304,303..
+                  if (!HTTP_IS_REDIRECT(back[b].r.statuscode)) {
+                    continue;
+                  }
+                  // agh moved.. un tit tour de plus
+                  if (petits_tours >= 5 || former == NULL) { // on va pas tourner en rond non plus!
+                    // arrêter les frais
+                      hts_log_print(opt, LOG_WARNING,
+                                    "Unable to test %s%s (loop)",
+                                    adr_complete, fil_complete);
+                    continue;
+                  }
+                  if (back[b].r.location == NULL || back[b].r.location[0] == 0) {
+                    continue;
+                  }
+                  // location existe!
+                  char BIGSTK mov_url[HTS_URLMAXSIZE];
+                  lien_adrfil moved;
+                  mov_url[0] = moved.adr[0] = moved.fil[0] = '\0';
+                  //
+                  strcpybuff(mov_url, back[b].r.location);      // copier URL
+                  if (ident_url_relatif(mov_url, current.adr, current.fil, &moved) < 0) {
+                    continue;
+                  }
+                  // si non bouclage sur soi même, ou si test avec GET non testé
+                  if ((strcmp(moved.adr, current.adr) == 0)
+                      && (strcmp(moved.fil, current.fil) == 0)
+                      && (get_test_request != 0)) {
+                    hts_log_print(opt, LOG_WARNING,
+                                  "Unable to test %s%s (loop to same filename)",
+                                  adr_complete, fil_complete);
+                    continue;
+                  }
+                  // bouclage?
+                  if ((!strcmp(moved.adr, current.adr)) && (!strcmp(moved.fil, current.fil)))
+                    get_test_request = 1;   // faire requète avec GET
+
+                  // recopier former->adr/fil?
+                  if (former != NULL) {
+                    if (strnotempty(former->adr) == 0) {     // Pas déja noté
+                      strcpybuff(former->adr, current.adr);
+                      strcpybuff(former->fil, current.fil);
+                    }
+                  }
+                  // check explicit forbidden - don't follow 3xx in this case
+                  int set_prio_to = 0;
+
+                  if (hts_acceptlink(opt, ptr, moved.adr, moved.fil, NULL, NULL, &set_prio_to, NULL) == 1) {
+                    /* forbidden */
+                    has_been_moved = 1;
+                    back_maydelete(opt, cache, sback, b); // ok
+                    strcpybuff(current.adr, moved.adr);
+                    strcpybuff(current.fil, moved.fil);
+                    mov_url[0] = '\0';
+                    stop_looping = 1;
+                  }
+
+                  // ftp: stop!
+                  if (strfield(mov_url, "ftp://")) {     // ftp, ok on arrête
+                    has_been_moved = 1;
+                    back_maydelete(opt, cache, sback, b);   // ok
+                    strcpybuff(current.adr, moved.adr);
+                    strcpybuff(current.fil, moved.fil);
+                    stop_looping = 1;
+                    
+                    continue;
+                  }
+                  if (mov_url[0] == 0) {
+                    continue;
+                  }
+                  const char *methode;
+                  
+                  if (!get_test_request)
+                    methode = BACK_ADD_TEST;      // tester avec HEAD
+                  else {
+                    methode = BACK_ADD_TEST2;     // tester avec GET
+                    hts_log_print(opt, LOG_WARNING,
+                                  "Loop with HEAD request (during prefetch) at %s%s",
+                                  current.adr, current.fil);
+                  }
+                  // Ajouter
+                  {
+                    /// Wait for available socket
+                    int prev = opt->state._hts_in_html_parsing;
+                    while(back_pluggable_sockets_strict(sback, opt) <= 0) {
+                      opt->state. _hts_in_html_parsing = 6;
+                      /* Wait .. */
+                      back_wait(sback,opt,cache,0);
+                      /* Transfer rate */
+                      engine_stats();
+                      /* Refresh various stats */
+                      HTS_STAT.stat_nsocket=back_nsoc(sback);
+                      HTS_STAT.stat_errors=fspc(opt,NULL,"error");
+                      HTS_STAT.stat_warnings=fspc(opt,NULL,"warning");
+                      HTS_STAT.stat_infos=fspc(opt,NULL,"info");
+                      HTS_STAT.nbk=backlinks_done(sback,opt->liens,opt->lien_tot,ptr);
+                      HTS_STAT.nb=back_transferred(HTS_STAT.stat_bytes,sback);
+                      /* Check */
+                      {
+                        if (!RUN_CALLBACK7(opt, loop, sback->lnk, sback->count,-1,ptr,opt->lien_tot,(int) (time_local()-HTS_STAT.stat_timestart),&HTS_STAT)) {
+                          return -1;
+                        }
+                      }
+                    }
+                    opt->state._hts_in_html_parsing = prev;
+                  }
+                  if (back_add(sback, opt, cache, moved.adr, moved.fil, methode, referer_adr, referer_fil, 1) == -1) {
+                    // on fait rien et on s'en va.. (ftp etc)
+                    hts_log_print(opt, LOG_DEBUG,
+                                  "Warning: Savename redirect backing error at %s%s",
+                                  moved.adr, moved.fil);
+                    continue;
+                  }
+                  // OK
+                  hts_log_print(opt, LOG_DEBUG,
+                                "(during prefetch) %s (%d) to link %s at %s%s",
+                                back[b].r.msg,
+                                back[b].r.statuscode,
+                                back[b].r.location, current.adr,
+                                current.fil);
+
+                  // libérer emplacement backing actuel et attendre le prochain
+                  back_maydelete(opt, cache, sback, b);
+                  strcpybuff(current.adr, moved.adr);
+                  strcpybuff(current.fil, moved.fil);
+                  b = back_index(opt, sback, current.adr, current.fil,
+                               methode);
+                  if (!get_test_request)
+                    has_been_moved = 1; // sinon ne pas forcer has_been_moved car non déplacé
+                  petits_tours++;
+                  
+                // ok, leaving
+                } while(!stop_looping && back[b].status > 0 && back[b].status < 1000);
 
                 // Si non déplacé, forcer type?
                 if (!has_been_moved) {
@@ -657,7 +656,8 @@ int url_savename(lien_adrfilsave *const afs,
                     if (strnotempty(back[b].r.cdispo)) {        /* filename given */
                       ext_chg = 2;      /* change filename */
                       strcpybuff(ext, back[b].r.cdispo);
-                    } else if (!may_unknown2(opt, back[b].r.contenttype, back[b].url_fil)) {    // on peut patcher à priori? (pas interdit ou pas de type)
+                    } else if (!may_unknown2(opt, back[b].r.contenttype, back[b].url_fil)) {
+                      // on peut patcher à priori? (pas interdit ou pas de type)
                       give_mimext(s, back[b].r.contenttype);    // obtenir extension
                       if (strnotempty(s) > 0) { // on a reconnu l'extension
                         ext_chg = 1;
@@ -696,12 +696,7 @@ int url_savename(lien_adrfilsave *const afs,
               }
 
             } else {
-              printf
-                ("PANIC! : Savename Crash adding error, unexpected error found.. [%d]\n",
-                 __LINE__);
-#if BDEBUG==1
-              printf("error while savename crash adding\n");
-#endif
+              printf("PANIC! : Savename Crash adding error, unexpected error found.. [%d]\n", __LINE__);
               hts_log_print(opt, LOG_ERROR,
                             "Unexpected savename backing error at %s%s", adr,
                             fil_complete);
@@ -966,17 +961,9 @@ int url_savename(lien_adrfilsave *const afs,
         case 'h':              // host (IDNA decoded if suitable)
           // IDNA / RFC 3492 (Punycode) handling for HTTP(s)
           {
-            DECLARE_ADR(final_adr);
-
             /* Copy address */
             *b = '\0';
-            if (!short_ver)
-              strcpybuff(b, final_adr);
-            else
-              strcpybuff(b, final_adr);
-
-            /* release */
-            RELEASE_ADR();
+            strcpybuff(b, final_adr);
           }
           b += strlen(b);       // pointer à la fin
           break;
@@ -1038,7 +1025,6 @@ int url_savename(lien_adrfilsave *const afs,
             }
           }
           break;
-
         }
       } else
         *b++ = *a++;
@@ -1055,7 +1041,6 @@ int url_savename(lien_adrfilsave *const afs,
     /* recopier www.. */
     if (opt->savename_type != 100) {
       if (((opt->savename_type / 1000) % 2) == 0) {     // >1000 signifie "pas de www/"
-        DECLARE_ADR(final_adr);
 
         // adresse url
         if (!opt->savename_83) {      // noms longs (et pas de .)
@@ -1063,15 +1048,12 @@ int url_savename(lien_adrfilsave *const afs,
         } else {              // noms 8-3
           if (strlen(final_adr) > 4) {
             if (strfield(final_adr, "www."))
-              hts_appendStringUTF8(afs->save, final_adr + 4, max_char);
+              hts_utf8append(afs->save, final_adr + 4, max_char);
             else
-              hts_appendStringUTF8(afs->save, final_adr, max_char);
+              hts_utf8append(afs->save, final_adr, max_char);
           } else
-            hts_appendStringUTF8(afs->save, final_adr, max_char);
+            hts_utf8append(afs->save, final_adr, max_char);
         }
-
-        /* release */
-        RELEASE_ADR();
 
         if (*fil != '/')
           strcatbuff(afs->save, "/");
@@ -1110,7 +1092,6 @@ int url_savename(lien_adrfilsave *const afs,
     // dossier "web" ou "www.xxx" ?
     if (((opt->savename_type / 1000) % 2) == 0) {       // >1000 signifie "pas de www/"
       if ((opt->savename_type / 100) % 2) {
-        DECLARE_ADR(final_adr);
 
         if (!opt->savename_83) {      // noms longs
           strcatbuff(afs->save, final_adr);
@@ -1118,18 +1099,15 @@ int url_savename(lien_adrfilsave *const afs,
         } else {              // noms 8-3
           if (strlen(final_adr) > 4) {
             if (strfield(final_adr, "www."))
-              hts_appendStringUTF8(afs->save, final_adr + 4, max_char);
+              hts_utf8append(afs->save, final_adr + 4, max_char);
             else
-              hts_appendStringUTF8(afs->save, final_adr, max_char);
+              hts_utf8append(afs->save, final_adr, max_char);
             strcatbuff(afs->save, "/");
           } else {
-            hts_appendStringUTF8(afs->save, final_adr, max_char);
+            hts_utf8append(afs->save, final_adr, max_char);
             strcatbuff(afs->save, "/");
           }
         }
-
-        /* release */
-        RELEASE_ADR();
       } else {
         strcatbuff(afs->save, "web/");       // répertoire général
       }
@@ -1382,15 +1360,15 @@ int url_savename(lien_adrfilsave *const afs,
   // A-Z,0-9,_
   if (opt->savename_83 > 0) {
     char *a, *last;
-
-    for(last = afs->save + strlen(afs->save) - 1;
-        last != afs->save && *last != '/' && *last != '\\' && *last != '.'; last--) ;
+    last = afs->save + strlen(afs->save) - 1;
+    for(; last != afs->save && *last != '/' && *last != '\\' && *last != '.'; last--)
+      {}
     if (*last != '.') {
       last = NULL;
     }
     for(a = afs->save; *a != '\0'; a++) {
-      if (*a >= 'a' && *a <= 'z') {
-        *a -= 'a' - 'A';
+      if (islower(*a)) {
+        *a = toupper(*a);
       } else if (*a == '.') {
         if (a != last) {
           *a = '_';
@@ -1454,23 +1432,22 @@ int url_savename(lien_adrfilsave *const afs,
 #define MIN_LAST_SEG_RESERVE 12
 #define MAX_LAST_SEG_RESERVE 24
 #define MAX_SEG_LEN 48
-  if (hts_stringLengthUTF8(afs->save) +
-      hts_stringLengthUTF8(StringBuff(opt->path_html_utf8)) >=
+  if (hts_utf8strlen(afs->save) +
+      hts_utf8strlen(StringBuff(opt->path_html_utf8)) >=
       HTS_MAX_PATH_LEN) {
     // convert to Unicode (much simpler)
-    size_t wsaveLen;
-    hts_UCS4 *const wsave = hts_convertUTF8StringToUCS4(afs->save, strlen(afs->save), &wsaveLen);
-    if (wsave != NULL) {
+    hts_UCS4 wsave[HTS_MAX_PATH_LEN];
+    int wsaveLen = hts_convertUTF8StringToUCS4(afs->save, strlen(afs->save), HTS_MAX_PATH_LEN, wsave);
+    if (wsaveLen > 0) {
       const size_t parentLen =
-        hts_stringLengthUTF8(StringBuff(opt->path_html_utf8));
+        hts_utf8strlen(StringBuff(opt->path_html_utf8));
       // parent path length is not insane (otherwise, ignore and pick 200 as 
       // suffix length)
-      const size_t maxLen =
-        parentLen <
+      const size_t maxLen = parentLen <
         HTS_MAX_PATH_LEN - HTS_MAX_PATH_LEN / 4
         ? HTS_MAX_PATH_LEN - parentLen : HTS_MAX_PATH_LEN;
       size_t i, j, lastSeg, lastSegSize, dirSize;
-      char *saveFinal;
+      //char *saveFinal;
 
       // pick up last segment
       for(i = 0, lastSeg = 0; wsave[i] != '\0'; i++) {
@@ -1512,15 +1489,12 @@ int url_savename(lien_adrfilsave *const afs,
       wsave[j++] = '\0';
 
       // copy final name and cleanup
-      saveFinal = hts_convertUCS4StringToUTF8(wsave, j);
-      if (saveFinal != NULL) {
-        strcpybuff(afs->save, saveFinal);
-        free(saveFinal);
-      } else {
+      int written;
+      written = hts_convertUCS4StringToUTF8(wsave, j, sizeof afs->save, afs->save);
+      if (written < 0) {
         hts_log_print(opt, LOG_ERROR, "Could not revert to UTF-8: %s%s",
           adr_complete, fil_complete);
       }
-      free(wsave);
 
       // log in debug
       hts_log_print(opt, LOG_DEBUG, "Too long filename shortened: %s%s => %s",

@@ -34,14 +34,18 @@ Please visit our Website: http://www.httrack.com
 /* Internal engine bytecode */
 #define HTS_INTERNAL_BYTECODE
 
-#include "htscache.h"
 
 /* specific definitions */
-#include "htscore.h"
-#include "htsbasenet.h"
 #include <time.h>
 
 #include "htszlib.h"
+
+
+#include "htscore.h"
+#include "htsbasenet.h"
+
+#include "htscache.h"
+
 /* END specific definitions */
 
 // routines de mise en cache

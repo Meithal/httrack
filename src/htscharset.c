@@ -30,11 +30,9 @@ Please visit our Website: http://www.httrack.com
 /* Author: Xavier Roche                                         */
 /* ------------------------------------------------------------ */
 
-#include "punycode.h"
-
-#include "htscharset.h"
 
 #ifdef _WIN32
+#include <windows.h>
 #include <stddef.h>
 typedef unsigned __int32 uint32_t;
 typedef unsigned __int64 uint64_t;
@@ -44,7 +42,16 @@ typedef unsigned __int64 uint64_t;
 #else
 #include <stdint.h>
 #endif
+
+#include <stdlib.h>
+#include <string.h>
 #include <stdarg.h>
+#include <assert.h>
+#include <ctype.h>
+
+#include "punycode.h"
+
+#include "htscharset.h"
 
 int hts_isStringAscii(const char *s, size_t size) {
   size_t i;
@@ -59,16 +66,14 @@ int hts_isStringAscii(const char *s, size_t size) {
   return 1;
 }
 
-#define IS_ALNUM(C) ( ((C) >= 'A' && (C) <= 'Z') || ((C) >= 'a' && (C) <= 'z') || ((C) >= '0' && (C) <= '9') )
-#define CHAR_LOWER(C) ( ((C) >= 'A' && (C) <= 'Z') ? ((C) + 'a' - 'A') : (C) )
 static int hts_equalsAlphanum(const char *a, const char *b) {
   size_t i, j;
   for(i = 0, j = 0;; i++, j++) {
     /* Skip non-alnum */
-    for(; a[i] != '\0' && !IS_ALNUM(a[i]); i++) ;
-    for(; b[j] != '\0' && !IS_ALNUM(b[j]); j++) ;
+    for(; a[i] != '\0' && !isalnum(a[i]); i++) ;
+    for(; b[j] != '\0' && !isalnum(b[j]); j++) ;
     /* Compare */
-    if (CHAR_LOWER(a[i]) != CHAR_LOWER(b[j])) {
+    if (tolower(a[i]) != tolower(b[j])) {
       break;
     }
     /* End of string ? (note: a[i] == b[j]) */
@@ -78,8 +83,6 @@ static int hts_equalsAlphanum(const char *a, const char *b) {
   }
   return 0;
 }
-#undef IS_ALNUM
-#undef CHAR_LOWER
 
 /* Copy the memory region [s .. s + size - 1 ] as a \0-terminated string. */
 static char *hts_stringMemCopy(const char *s, size_t size) {
@@ -601,7 +604,7 @@ static int is_space_or_equal_or_quote(char c) {
   return is_space_or_equal(c) || c == '"' || c == '\'';
 }
 
-size_t hts_stringLengthUTF8(const char *s) {
+size_t hts_utf8strlen(const char *s) {
   const unsigned char *const bytes = (const unsigned char *) s;
   size_t i, len;
 
@@ -615,7 +618,7 @@ size_t hts_stringLengthUTF8(const char *s) {
   return len;
 }
 
-size_t hts_copyStringUTF8(char *dest, const char *src, size_t size) {
+size_t hts_utf8copy(char *dest, const char *src, size_t size) {
   const unsigned char *const bytes = (const unsigned char *) src;
   size_t i, mark;
 
@@ -632,9 +635,9 @@ size_t hts_copyStringUTF8(char *dest, const char *src, size_t size) {
   return mark;
 }
 
-size_t hts_appendStringUTF8(char *dest, const char *src,  size_t nBytes) {
+size_t hts_utf8append(char *dest, const char *src,  size_t nBytes) {
   const size_t size = strlen(dest);
-  return hts_copyStringUTF8(dest + size, src, nBytes);
+  return hts_utf8copy(dest + size, src, nBytes);
 }
 
 int hts_isCharsetUTF8(const char *charset) {
@@ -734,6 +737,10 @@ static unsigned int nlz8(unsigned char x) {
   26	U+200000	U+3FFFFFF	5	111110xx
   31	U+4000000	U+7FFFFFFF	6	1111110x
 */
+
+/// Longueur buffer necessaire pour ecrire le caractere utf8 suivant
+#define STRLEN_CP(CP) ((CP) < 0x80 ? 1 : (CP) < 0x0800 ? 2 : (CP) < 0x10000 ? 3 : (CP) < 0x200000 ? 4 : (CP) < 0x4000000 ? 5 : 6)
+
 #define ADD_FIRST_SEQ(UC, LEN, EMITTER) do {                            \
   /* first octet */                                                     \
   const unsigned char lead =                                            \
@@ -791,11 +798,11 @@ static unsigned int nlz8(unsigned char x) {
     int i_;                                     \
     /* loop should be unrolled by compiler */   \
     for(i_ = 0 ; i_ < 7 - CLEARED ; i_++) {     \
-      const int c_ = (READER);                  \
+      const int c__ = (READER);                 \
       /* continuation byte 10xxxxxx */          \
-      if (c_ != -1 && ( c_ >> 6 ) == 0x2) {     \
+      if (c__ != -1 && ( c__ >> 6 ) == 0x2) {   \
         uc_ <<= 6;                              \
-        uc_ |= (c_ & 0x3f);                     \
+        uc_ |= (c__ & 0x3f);                    \
       } else {                                  \
         uc_ = (unsigned int) -1;                \
         break;                                  \
@@ -908,31 +915,30 @@ int main(int argc, char **argv) {
 /* IDNA helpers. */
 #undef ADD_BYTE
 #undef INCREASE_CAPA
-#define INCREASE_CAPA() do { \
-  capa = capa < 16 ? 16 : ( capa << 1 ); \
-  dest = realloc(dest, capa*sizeof(dest[0])); \
-  if (dest == NULL) { \
-    return NULL; \
-  } \
-} while(0)
+//#define INCREASE_CAPA() do { \
+//  capa = capa < 16 ? 16 : ( capa << 1 ); \
+//  dest = realloc(dest, capa*sizeof(dest[0])); \
+//  if (dest == NULL) { \
+//    return NULL; \
+//  } \
+//} while(0)
+//
+//#define ADD_BYTE(C) do { \
+//  if (capa == destSize) { \
+//    INCREASE_CAPA(); \
+//  } \
+//  dest[destSize++] = (C); \
+//} while(0)
+//
+//#define FREE_BUFFER() do { \
+//  if (dest != NULL) { \
+//    free(dest); \
+//    dest = NULL; \
+//  } \
+//} while(0)
 
-#define ADD_BYTE(C) do { \
-  if (capa == destSize) { \
-    INCREASE_CAPA(); \
-  } \
-  dest[destSize++] = (C); \
-} while(0)
-
-#define FREE_BUFFER() do { \
-  if (dest != NULL) { \
-    free(dest); \
-    dest = NULL; \
-  } \
-} while(0)
-
-char *hts_convertStringUTF8ToIDNA(const char *s, size_t size) {
-  char *dest = NULL;
-  size_t capa = 0, destSize = 0;
+int hts_utf8stoIDNA(const char *s, size_t size, size_t outsize, char* out) {
+  int destSize = 0;
   size_t i, startSeg;
   int nonAsciiFound;
 
@@ -946,26 +952,17 @@ char *hts_convertStringUTF8ToIDNA(const char *s, size_t size) {
         if (nonAsciiFound) {
           const size_t segSize = i - startSeg;
           const unsigned char *segData = (const unsigned char*) &s[startSeg];
-          punycode_uint *segInt = NULL;
+          punycode_uint segInt [LIMIT_IDNA_PART];
           size_t j, utfSeq, segOutputSize;
 
-          punycode_uint output_length;
           punycode_status status;
 
           /* IDNA prefix */
-          ADD_BYTE('x');
-          ADD_BYTE('n');
-          ADD_BYTE('-');
-          ADD_BYTE('-');
+          strncpy(out + destSize, "xn--", outsize - destSize -1);
+          destSize += strlen("xn--");
           
-          /* copy utf-8 to integers. note: buffer is sufficient! */
-          segInt = (punycode_uint*) malloc(segSize*sizeof(punycode_uint));
-          if (segInt == NULL) {
-            FREE_BUFFER();
-            return NULL;
-          }
-          for(j = 0, segOutputSize = 0, utfSeq = (size_t) -1
-            ; j <= segSize ; j++) {
+          /* copy utf-8 to integers. */
+          for(j = 0, segOutputSize = 0, utfSeq = (size_t) -1 ; j <= segSize ; j++) {
             const unsigned char c = j < segSize ? segData[j] : 0;
 
             /* character start (ascii, or utf-8 leading sequence) */
@@ -980,13 +977,12 @@ char *hts_convertStringUTF8ToIDNA(const char *s, size_t size) {
 #define WR(C) do { \
   if ((C) != -1) { \
     /* copy character */ \
-  if(segOutputSize >= segSize) {free(dest); return NULL; } \
+    if(segOutputSize >= segSize) { return -1; } \
     segInt[segOutputSize++] = (C); \
   } \
   /* In case of error, abort. */ \
   else { \
-    FREE_BUFFER(); \
-    return NULL; \
+    return -1; \
   } \
 } while(0)
 
@@ -1002,8 +998,7 @@ char *hts_convertStringUTF8ToIDNA(const char *s, size_t size) {
               /* ascii ? */
               if (c < 0x80) {
                 if (segOutputSize >= segSize) {
-                  FREE_BUFFER();
-                  return NULL;
+                  return -1;
                   //assertf(segOutputSize < segSize); // seule dependance au reste
                 }
                 segInt[segOutputSize] = c;
@@ -1019,31 +1014,23 @@ char *hts_convertStringUTF8ToIDNA(const char *s, size_t size) {
           }
 
           /* encode */
-          output_length = (punycode_uint) ( capa - destSize );
-          while((status = punycode_encode((punycode_uint) segOutputSize,
-            segInt, NULL, &output_length, &dest[destSize]))
-            == punycode_big_output) {
-              INCREASE_CAPA();
-              output_length = (punycode_uint) ( capa - destSize );
-          }
-
-          /* cleanup */
-          free(segInt);
+          punycode_uint outlen = (punycode_uint)outsize - destSize;
+          //output_length = (punycode_uint) ( capa - destSize );
+          status = punycode_encode((punycode_uint) segOutputSize,
+                                   segInt, NULL, &outlen, out+destSize);
 
           /* success ? */
           if (status == punycode_success) {
-            destSize += output_length;
+            destSize += outlen;
           } else {
-            FREE_BUFFER();
-            return NULL;
+            return -1;
           }
         }
         /* copy ascii segment otherwise */
         else {
           size_t j;
           for(j = startSeg ; j < i ; j++) {
-            const char c = s[j];
-            ADD_BYTE(c);
+            out[destSize++] = s[j];
           }
         }
       }
@@ -1053,7 +1040,7 @@ char *hts_convertStringUTF8ToIDNA(const char *s, size_t size) {
       nonAsciiFound = 0;
 
       /* add separator (including terminating \0) */
-      ADD_BYTE(c);
+      out[destSize++] = c;
     }
     /* found non-ascii */
     else if (c >= 0x80) {
@@ -1061,7 +1048,7 @@ char *hts_convertStringUTF8ToIDNA(const char *s, size_t size) {
     }
   }
 
-  return dest;
+  return destSize;
 }
 
 int hts_isStringIDNA(const char *s, size_t size) {
@@ -1082,105 +1069,76 @@ int hts_isStringIDNA(const char *s, size_t size) {
   return 0;
 }
 
-char *hts_convertStringIDNAToUTF8(const char *s, size_t size) {
-  char *dest = NULL;
-  size_t capa = 0, destSize = 0;
-  size_t i, startSeg;
+int hts_IDNAstoUtf8(const char *s, size_t size, size_t outsize, char*out) {
+  punycode_uint codepoints[LIMIT_IDNA_PART];
+  int destSize = 0;
+  punycode_uint i, startSeg;
   for(i = startSeg = 0 ; i <= size ; i++) {
     const unsigned char c = i < size ? s[i] : 0;
     if (c == 0 || c == '.' || c == ':' || c == '/' || c == '?') {
-      const size_t segSize = i - startSeg;
+      const punycode_uint segSize = i - startSeg;
       /* IDNA segment ? */
-      if (segSize > 4
-          && strncasecmp(&s[startSeg], "xn--", 4) == 0) {
+      if (segSize > 4 && strncasecmp(&s[startSeg], "xn--", 4) == 0) {
         punycode_status status;
-        punycode_uint output_capa;
         punycode_uint output_length;
         punycode_uint *output_dest;
 
-        /* encode. pre-reserve buffer. */
-        for(output_capa = 16 ; output_capa < segSize 
-          ; output_capa <<= 1) ;
-        output_dest =
-          (punycode_uint*) malloc(output_capa*sizeof(punycode_uint));
-        if (output_dest == NULL) {
-          FREE_BUFFER();
-          return NULL;
-        }
-        for(output_length = output_capa 
-          ; (status = punycode_decode((punycode_uint) segSize - 4,
-            &s[startSeg + 4], &output_length, output_dest, NULL))
-            == punycode_big_output 
-          ; ) {
-          output_capa <<= 1;
-          output_dest =
-            (punycode_uint*) realloc(output_dest,
-                                     output_capa*sizeof(punycode_uint));
-          if (output_dest == NULL) {
-            FREE_BUFFER();
-            return NULL;
-          }
-          output_length = output_capa;
+        output_dest = codepoints;
+        output_length = LIMIT_IDNA_PART;
+
+        if((punycode_decode(segSize - 4, &s[startSeg + 4], &output_length, output_dest, NULL)) != punycode_success) {
+          return -1;
         }
 
-        /* success ? */
-        if (status == punycode_success) {
-          punycode_uint j;
-          for(j = 0 ; j < output_length ; j++) {
-            const punycode_uint uc = output_dest[j];
-            if (uc < 0x80) {
-              ADD_BYTE((char) uc);
-            } else {
-              /* emiter (byte per byte) */
+        punycode_uint j;
+        for(j = 0 ; j < output_length ; j++) {
+          if(destSize >= outsize)
+            return -1; // on ne tronque pas la sortie
+          const punycode_uint uc = output_dest[j];
+          if (uc < 0x80) {
+            out[destSize++] = uc;
+          } else {
+            int needed = STRLEN_CP(uc);
+            if (destSize+needed > outsize)
+              return -1; // pas assez de place
+            /* emiter (byte per byte) */
+            /* remarque : bizarre de verifier juste -1 et pas tous les autres cas possibles */
 #define EM(C) do { \
-  if ((signed char)C != -1) {   \
-    ADD_BYTE(C);   \
-  } else {         \
-    FREE_BUFFER(); \
-    return NULL;   \
-  }                \
+if ((signed char)C != -1) {   \
+  out[destSize++] = C;   \
+} else {         \
+  return -1;     \
+}                \
 } while(0)
-              /* Emit codepoint */
-              EMIT_UNICODE(uc, EM);
+            /* Emit codepoint */
+            EMIT_UNICODE(uc, EM);
 #undef EM
-            }
           }
-        }
-
-        /* cleanup */
-        free(output_dest);
-
-        /* error ? */
-        if (status != punycode_success) {
-          FREE_BUFFER();
-          return NULL;
         }
       } else {
         size_t j;
         for(j = startSeg ; j < i ; j++) {
-          const char c = s[j];
-          ADD_BYTE(c);
+          out[destSize++] = s[j];
         }
       }
       /* next segment start */
       startSeg = i + 1;
       /* add separator (including terminating \0) */
-      ADD_BYTE(c);
+      out[destSize++] = c;
     }
   }
 
-  return dest;
+  return destSize;
 }
 
-hts_UCS4* hts_convertUTF8StringToUCS4(const char *s, size_t size, size_t *nChars) {
+int hts_convertUTF8StringToUCS4(const char *s, size_t size, size_t outsize, hts_UCS4*out) {
   const unsigned char *const data = (const unsigned char*) s;
   size_t i;
-  hts_UCS4 *dest = NULL;
-  size_t capa = 0, destSize = 0;
+  int destSize = 0;
+  
+  if(size > outsize) // en utf8->cp, le tableau sera forcement assez grand
+    return -1;
 
-  if (nChars != NULL) {
-    *nChars = 0;
-  }
   for(i = 0 ; i < size ; ) {
     hts_UCS4 uc;
 
@@ -1196,14 +1154,11 @@ hts_UCS4* hts_convertUTF8StringToUCS4(const char *s, size_t size, size_t *nChars
 #undef WR
 
     /* Emit char */
-    ADD_BYTE(uc);
-    if (nChars != NULL) {
-      (*nChars)++;
-    }
+    out[destSize++] = uc;
   }
-  ADD_BYTE('\0');
+  out[destSize++] = '\0';
 
-  return dest;
+  return destSize;
 }
 
 int hts_isStringUTF8(const char *s, size_t size) {
@@ -1226,27 +1181,29 @@ int hts_isStringUTF8(const char *s, size_t size) {
   return 1;
 }
 
-char *hts_convertUCS4StringToUTF8(const hts_UCS4 *s, size_t nChars) {
+int hts_convertUCS4StringToUTF8(const hts_UCS4 *s, size_t nChars, size_t outsize, char* dest) {
   size_t i;
-  char *dest = NULL;
-  size_t capa = 0, destSize = 0;
+  int written = 0;
   for(i = 0 ; i < nChars ; i++) {
+    if(written>=outsize)
+      return -1;
     const hts_UCS4 uc = s[i];
     /* emitter (byte per byte) */
 #define EM(C) do { \
   if ((signed char)C != -1) {   \
-    ADD_BYTE(C);   \
-  } else {         \
-    FREE_BUFFER(); \
-    return NULL;   \
-  }                \
+    dest[written++] = (C);\
+  } else {                \
+    return -1;            \
+  }                       \
 } while(0)
+    if(STRLEN_CP(uc) + written > outsize)
+      return -1;
     EMIT_UNICODE(uc, EM);
 #undef EM
   }
-  ADD_BYTE('\0');
+  dest[written++] = ('\0');
 
-  return dest;
+  return written;
 }
 
 size_t hts_writeUTF8(hts_UCS4 uc, char *dest, size_t size) {
@@ -1321,3 +1278,35 @@ size_t hts_stringLengthUCS4(const hts_UCS4 *s) {
 
 #undef ADD_BYTE
 #undef INCREASE_CAPA
+
+#define assert_test(exp) do {if(!(exp)) {return 1;}} while(0)
+
+int hts_testing_charsets() {
+  char * utf8 = "café.mézières.fr";
+  char * idna = "xn--caf-dma.xn--mzires-5uaf.fr";
+  
+  char out[LIMIT_FULL_DOMAIN];
+  //hts_utf8stoIDNA(<#const char *s#>, <#size_t size#>);
+  int written;
+  
+  written = hts_IDNAstoUtf8(idna, strlen(idna), LIMIT_FULL_DOMAIN, out);
+
+  puts(out);
+  assert_test(strcmp(out, utf8) == 0);
+  written = 0;
+  
+  written = hts_utf8stoIDNA(utf8, strlen(utf8), LIMIT_FULL_DOMAIN, out);
+
+  puts(out);
+  assert_test(strcmp(out, idna) == 0);
+  
+  hts_IDNAstoUtf8(idna, strlen(idna), LIMIT_FULL_DOMAIN, out);
+  
+  return 0;
+}
+
+#ifdef HTS_TESTING_CHARSETS
+int main() {
+  return hts_testing_charsets();
+}
+#endif

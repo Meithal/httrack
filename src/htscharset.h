@@ -33,12 +33,9 @@ Please visit our Website: http://www.httrack.com
 #ifndef HTS_CHARSET_DEFH
 #define HTS_CHARSET_DEFH
 
-/** Standard includes. **/
-#include <stdlib.h>
-#include <string.h>
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#define LIMIT_IDNA_PART 32
+#define LIMIT_FULL_DOMAIN 253
+
 
 /** UCS4 type. **/
 typedef unsigned int hts_UCS4;
@@ -63,12 +60,12 @@ extern char *hts_convertStringFromUTF8(const char *s, size_t size,
 /**
  * Convert an UTF-8 string to an IDNA (RFC 3492) string.
  **/
-extern char *hts_convertStringUTF8ToIDNA(const char *s, size_t size);
+extern int hts_utf8stoIDNA(const char *s, size_t size, size_t outsize, char* out);
 
 /**
  * Convert an IDNA (RFC 3492) string to an UTF-8 string.
  **/
-extern char *hts_convertStringIDNAToUTF8(const char *s, size_t size);
+extern int hts_IDNAstoUtf8(const char *s, size_t size, size_t outsize, char*out);
 
 /**
  * Has the given string any IDNA segments ?
@@ -98,14 +95,14 @@ extern int hts_isCharsetUTF8(const char *charset);
 /**
  * Get an UTF-8 string length in characters.
  **/
-extern size_t hts_stringLengthUTF8(const char *s);
+extern size_t hts_utf8strlen(const char *s);
 
 /**
  * Copy at most 'nBytes' bytes from src to dest, not truncating UTF-8
  * sequences.
  * Returns the number of bytes copied, not including the terminating \0.
  **/
-extern size_t hts_copyStringUTF8(char *dest, const char *src, 
+extern size_t hts_utf8copy(char *dest, const char *src, 
                                  size_t nBytes);
 
 /**
@@ -113,19 +110,20 @@ extern size_t hts_copyStringUTF8(char *dest, const char *src,
  * sequences.
  * Returns the number of bytes appended, not including the terminating \0.
  **/
-extern size_t hts_appendStringUTF8(char *dest, const char *src, 
+extern size_t hts_utf8append(char *dest, const char *src, 
                                    size_t nBytes);
 
 /**
  * Convert an UTF-8 string into an Unicode string (0-terminated).
  **/
-extern hts_UCS4* hts_convertUTF8StringToUCS4(const char *s, size_t size, 
-                                             size_t *nChars);
+extern int hts_convertUTF8StringToUCS4(
+          const char *s, size_t size,
+          size_t outsize, hts_UCS4*out );
 
 /**
  * Convert an Unicode string into an UTF-8 string.
  **/
-extern char *hts_convertUCS4StringToUTF8(const hts_UCS4 *s, size_t nChars);
+extern int hts_convertUCS4StringToUTF8(const hts_UCS4 *s, size_t nChars, size_t outsize, char*dest);
 
 /**
  * Return the length (in characters) of an UCS4 string terminated by 0.
@@ -174,5 +172,7 @@ extern char *hts_convertUCS2StringToUTF8(LPWSTR woutput, int wsize);
  **/
 extern char *hts_convertStringSystemToUTF8(const char *s, size_t size);
 #endif
+
+int hts_testing_charsets();
 
 #endif
