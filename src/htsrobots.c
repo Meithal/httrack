@@ -106,11 +106,12 @@ int checkrobots_set(robots_wizard * robots, const char *adr, const char *data) {
   return 0;
 }
 void checkrobots_free(robots_wizard * robots) {
-  if (robots->next) {
-    checkrobots_free(robots->next);
-    freet(robots->next);
-    robots->next = NULL;
-  }
+  robots_wizard*next= NULL;
+  do {
+    if(robots)
+      next = robots->next;
+    free(robots);
+  } while((robots=next));
 }
 
 // -- robots --
