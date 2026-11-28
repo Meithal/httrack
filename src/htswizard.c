@@ -64,6 +64,7 @@ typedef struct htspair_t {
 htspair_t hts_detect_embed[] = {
   {"img", "src"},
   {"link", "href"},
+  {"frame", "src"},
 
   /* embedded script hack */
   {"script", ".src"},
@@ -482,7 +483,8 @@ static int hts_acceptlink_(httrackp * opt, int ptr,
     } else {
       // eternal depth first
       // vérifier récursivité extérieure
-      if (opt->extdepth > 0) {
+      if (opt->extdepth > 0
+          && !meme_adresse) { // je vois pas comment ca peut fonctionner si on abaisse le depth pour tout
         if ( /*question && */ (ptr > 0) && (!force_mirror)) {
           // well, this is kinda a hak
           // we don't want to mirror EVERYTHING, and we have to decide where to stop
