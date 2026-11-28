@@ -59,6 +59,8 @@ typedef struct lien_adrfil lien_adrfil;
 typedef struct lien_adrfilsave lien_adrfilsave;
 #endif
 
+#include <ctype.h>
+
 /* définitions globales */
 #include "htsglobal.h"
 
@@ -429,7 +431,7 @@ void *hts_get_callback(t_hts_htmlcheck_callbacks * callbacks,
 HTS_STATIC int strfield(const char *f, const char *s) {
   int r = 0;
 
-  while(streql(*f, *s) && !(*f == 0 || *s == 0)) {
+  while(!(*f == 0 || *s == 0) && toupper(*f) == toupper(*s)) {
     f++;
     s++;
     r++;
