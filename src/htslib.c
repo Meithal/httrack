@@ -5284,7 +5284,7 @@ HTSEXT_API void hts_log_vprint(httrackp * opt, int type, const char *format, va_
   }
 }
 
-HTSEXT_API void hts_log_print(httrackp * opt, int type, const char *format, ...) {
+HTSEXT_API void hts_log_print(httrackp * opt, hts_log_type type, const char *format, ...) {
   va_list args;
   assertf(format != NULL);
   va_start(args, format);

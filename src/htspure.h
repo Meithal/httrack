@@ -30,6 +30,9 @@ Please visit our Website: http://www.httrack.com
  _X(SAFE_PATH_NO_PATH_GIVEN, "Give at least one path.") \
  _X(SAFE_PATH_NO_ENDING_SLASH, "Intermediate path components must end with / or \\.") \
  _X(SAFE_PATH_TRUNCATION, "Trying to create a path likely too long for this file system.") \
+ _X(SAFE_PATH_RELATIVE, "We have no need for relative paths (until proven otherwise).") \
+ _X(SAFE_PATH_EMPTY, "Empty string.") \
+ _X(SAFE_PATH_NONPRINT, "Non printable.") \
 
 
 #define _X(code, message) code,

@@ -128,7 +128,7 @@ HTSEXT_API htsErrorCallback hts_get_error_callback(void);
 
 /* Logging */
 HTSEXT_API int hts_log(httrackp * opt, const char *prefix, const char *msg);
-HTSEXT_API void hts_log_print(httrackp * opt, int type, const char *format,
+HTSEXT_API void hts_log_print(httrackp * opt, hts_log_type type, const char *format,
                               ...) HTS_PRINTF_FUN(3, 4);
 HTSEXT_API void hts_log_vprint(httrackp * opt, int type, const char *format,
                                va_list args);

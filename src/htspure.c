@@ -29,6 +29,7 @@ Please visit our Website: http://www.httrack.com
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
+#include <ctype.h>
 
 #ifdef _WIN32
 # define WIN32_LEAN_AND_MEAN
@@ -57,9 +58,11 @@ Please visit our Website: http://www.httrack.com
  * not be prefixed with `hts_` since they are
  * general purpose, eg "pure"
  *
- * Author: Yvo Talvet
+ * Author: github.com/meithal
  */
 
+
+/** ============ PATHING  =================*/
 
 #define _X(code, message)   [code] = message,
 
@@ -101,10 +104,12 @@ static const char *hts_tbdev[] = {
 static int safe_path_(SAFE_PATH_ERROR_CODES * error, int size, char buf[static size], char* args, ...) {
   assert(size <= PATH_MAX && "buffer trop grand");
   
-  int written;
+  int written, nb_args;
   *error = SAFE_PATH_ERROR_OK;
   
   written = 0;
+  nb_args = 0;
+  
   /// On vérifie d'abord que les fragments de chemin sont correctement
   /// formatés
   va_list va;
@@ -114,18 +119,53 @@ static int safe_path_(SAFE_PATH_ERROR_CODES * error, int size, char buf[static s
     
     cur = args;
     do {
+      
       name = va_arg(va, char*);
+      
       assert(name && "null path?");
       if(name == NULL) {
         *error = SAFE_PATH_NO_PATH_GIVEN;
         goto fail;
       }
+      /// We can safely do name[0] now
       
-      if((name[0] == '/' || name[0] == '\\')) {
-        assert(0 && "Il faut mettre les / a la fin");
-        *error = SAFE_PATH_NO_ENDING_SLASH;
+      if(name[0] == 0) {
+        assert("empty path");
+        *error = SAFE_PATH_EMPTY;
         goto fail;
       }
+      /// We can assume path len is at least 1
+      char* c;
+      c = name;
+      while(*c++) {
+        /// On vire tous les caracteres non imprimables,
+        /// On a deja géré les \0 avant
+        if(!isgraph(c[-1])) {
+          assert("dubius caracter");
+          *error = SAFE_PATH_NONPRINT;
+          goto fail;
+        }
+        //if()
+      }
+      
+      
+      /// ca nous evite
+      
+      nb_args ++;
+      if(nb_args > 1) { /// on autorise les slash uniquement sur le premier fragment
+        if((name[0] == '/' || name[0] == '\\')) {
+          assert(0 && "Il faut mettre les / a la fin");
+          *error = SAFE_PATH_NO_ENDING_SLASH;
+          goto fail;
+        }
+      }
+      
+      if(name[0] == '.' && name[1]) {
+        assert("Pas de chemins relatifs.");
+        *error = SAFE_PATH_RELATIVE;
+        goto fail;
+      }
+      
     } while(cur && (cur = strchr(cur, ','), cur?cur++:0));
   }
   
@@ -183,7 +223,7 @@ int hts_testing_pure() {
   safe_path(&error, sizeof buf, buf, NULL);
   assert_test(error, error == SAFE_PATH_NO_PATH_GIVEN);
   
-  
+  safe_path(&error, sizeof buf, buf, "toto", "./tata");
   
 #if defined(THIS_SHOULD_NOT_COMPILE)
   safe_path(sizeof const_array, const_array, "toto", "/tata");

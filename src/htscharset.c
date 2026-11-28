@@ -913,29 +913,6 @@ int main(int argc, char **argv) {
 #endif
 
 /* IDNA helpers. */
-#undef ADD_BYTE
-#undef INCREASE_CAPA
-//#define INCREASE_CAPA() do { \
-//  capa = capa < 16 ? 16 : ( capa << 1 ); \
-//  dest = realloc(dest, capa*sizeof(dest[0])); \
-//  if (dest == NULL) { \
-//    return NULL; \
-//  } \
-//} while(0)
-//
-//#define ADD_BYTE(C) do { \
-//  if (capa == destSize) { \
-//    INCREASE_CAPA(); \
-//  } \
-//  dest[destSize++] = (C); \
-//} while(0)
-//
-//#define FREE_BUFFER() do { \
-//  if (dest != NULL) { \
-//    free(dest); \
-//    dest = NULL; \
-//  } \
-//} while(0)
 
 int hts_utf8stoIDNA(const char *s, size_t size, size_t outsize, char* out) {
   int destSize = 0;
@@ -1307,6 +1284,7 @@ int hts_testing_charsets() {
 
 #ifdef HTS_TESTING_CHARSETS
 int main() {
+  /// `cc -g -DTESTING_CHARSETS htscharset.c punycode.c -liconv`
   return hts_testing_charsets();
 }
 #endif

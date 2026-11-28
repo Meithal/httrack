@@ -2175,8 +2175,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
 
                           // base est absolue
                           strcpybuff(tempo, _base);
-                          strcatbuff(tempo,
-                                     lien + ((*lien == '/') ? 1 : 0));
+                          strcatbuff(tempo, lien + ((*lien == '/') ? 1 : 0));
                           strcpybuff(lien, tempo);  // patcher en considérant base
                           // ** vérifier que ../ fonctionne (ne doit pas arriver mais bon..)
 
@@ -2272,7 +2271,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               if (!p_nocatch) {
                 if (afs.af.adr[0] != '\0') {
                   hts_log_print(str->opt, LOG_DEBUG,
-                                "wizard link test at %s%s..", afs.af.adr, afs.af.fil);
+                                "wizard link test at %s%s ...", afs.af.adr, afs.af.fil);
                   forbidden_url =
                     hts_acceptlink(str->opt, *str->ptr_, afs.af.adr, afs.af.fil,
                                    intag_name ? intag_name : NULL,
@@ -2996,11 +2995,6 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                                   str->opt->liens[str->opt->lien_tot - 1]->depth = 0;
                                   str->opt->liens[str->opt->lien_tot - 1]->pass2 = max(0, str->numero_passe);
                                   str->opt->liens[str->opt->lien_tot - 1]->retry = 0;
-#if DEBUG_ROBOTS
-                                  printf
-                                    ("robots.txt: added file robots.txt for %s\n",
-                                     afs.af.adr);
-#endif
                                   hts_log_print(str->opt, LOG_DEBUG,
                                                 "robots.txt added at %s",
                                                 afs.af.adr);

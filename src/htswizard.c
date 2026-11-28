@@ -282,7 +282,7 @@ static int hts_acceptlink_(httrackp * opt, int ptr,
 
           // up
           if ((!strncmp(tempo, "../", 3)) && (!strncmp(tempo2, "../", 3))) {    // impossible sans monter
-            if ((opt->seeker & 2) == 0) {       // interdiction de monter
+            if (!(opt->seeker & 2)) {       // interdiction de monter
               forbidden_url = 1;
               hts_log_print(opt, LOG_DEBUG, "upper link canceled: %s%s", adr,
                             fil);
@@ -294,7 +294,7 @@ static int hts_acceptlink_(httrackp * opt, int ptr,
               }
             }
           } else if ((!strncmp(tempo, "../", 3)) || (!strncmp(tempo2, "../", 3))) {     // Possible en montant
-            if ((opt->seeker & 2) != 0) {       // autorisé à monter - NEW
+            if ((opt->seeker & 2) == 1) {       // autorisé à monter - NEW
               if (!opt->liens[ptr]->link_import) {   // ne résulte pas d'un 'moved'
                 forbidden_url = 0;
                 hts_log_print(opt, LOG_DEBUG, "upper link authorized: %s%s",
@@ -504,7 +504,6 @@ static int hts_acceptlink_(httrackp * opt, int ptr,
                             "(wizard) forced to accept link (external depth): link %s at %s%s",
                             l, opt->liens[ptr]->adr, opt->liens[ptr]->fil);
             }
-
           }
         }
       }
