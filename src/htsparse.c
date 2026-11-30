@@ -1079,8 +1079,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                 // Meta tags pour robots
                 if (p == 0) {
                   if (str->opt->robots) {
-                    if ((intag_start_valid)
-                        && check_tag(intag_start, "meta")) {
+                    if ((intag_start_valid) && check_tag(intag_start, "meta")) {
                       if (rech_tageq(html, "name")) {        // name=robots.txt
                         char tempo[1100];
                         char *a;
@@ -1571,11 +1570,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         const char *tag_attr_start = html;
 
         // si nofollow ou un stop a été déclenché, réécrire tous les liens en externe
-        if ((nofollow)
-            || (str->opt->state.stop
-                && /* force follow not to lose previous cache data */
-                !str->opt->is_update)
-          )
+        if ((nofollow) || (str->opt->state.stop && !str->opt->is_update)
+          )/* force follow not to lose previous cache data */
           p_nocatch = 1;
 
         // écrire codebase avant, flusher avant code
@@ -1588,10 +1584,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         // sauter espaces
         // adr+=p;
         INCREMENT_CURRENT_ADR(p);
-        while((is_space(*html)
-               || (inscriptgen && html[0] == '\\' && is_space(html[1])
-               )
-              )
+        while((is_space(*html) || (inscriptgen && html[0] == '\\' && is_space(html[1])))
               && quote == '\0') {
           if (!quote)
             if ((*html == '\"') || (*html == '\'')) {
@@ -2319,10 +2312,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                   //char last_fil[HTS_URLMAXSIZE]="";
                   strcpybuff(last_adr, afs.af.adr);        // ancienne adresse
                   //strcpybuff(last_fil,fil);    // ancien chemin
-                  r_sv =
-                    url_savename(&afs, &former, heap_(*str->ptr_)->adr, heap_(*str->ptr_)->fil, str->opt,
-                                 str->sback, str->cache, stre->hash_, *str->ptr_,
-                                 str->numero_passe, NULL);
+                  r_sv = url_savename(&afs, &former, heap_(*str->ptr_)->adr, heap_(*str->ptr_)->fil, str->opt, str->sback, str->cache, stre->hash_, *str->ptr_, str->numero_passe, NULL);
                   if (strcmp(jump_identification_const(last_adr),
                     jump_identification_const(afs.af.adr)) != 0) {       // a changé
 
@@ -2363,8 +2353,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                 time_t t;
 
                 // pas d'erreur, on continue
-                r_sv =
-                  hts_wait_delayed(str, &afs, heap_(*str->ptr_)->adr,
+                r_sv = hts_wait_delayed(str, &afs, heap_(*str->ptr_)->adr,
                                    heap_(*str->ptr_)->fil, &former,
                                    &forbidden_url);
 
@@ -2951,8 +2940,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                                           str->opt->liens[i]->fil);
                           }
                         }
-                        str->opt->liens[i]->depth =
-                          maximum(str->opt->liens[i]->depth, str->opt->liens[*str->ptr_]->depth - 1);
+                        str->opt->liens[i]->depth = maximum(str->opt->liens[i]->depth, str->opt->liens[*str->ptr_]->depth - 1);
                         dejafait = 1;
                       }
                     }
@@ -3409,10 +3397,7 @@ int hts_mirror_check_moved(htsmoduleStruct * str,
             //xxc xxc
             {
               // calculer lien et éventuellement modifier addresse/fichier
-              if (url_savename(&savedmoved, NULL,
-                   str->opt->liens[str->opt->liens[*str->ptr_]->precedent]->adr,
-                   str->opt->liens[str->opt->liens[*str->ptr_]->precedent]->fil, str->opt,
-                   str->sback, str->cache, stre->hash_, *str->ptr_, str->numero_passe, NULL) != -1) {
+              if (url_savename(&savedmoved, NULL, str->opt->liens[str->opt->liens[*str->ptr_]->precedent]->adr, str->opt->liens[str->opt->liens[*str->ptr_]->precedent]->fil, str->opt, str->sback, str->cache, stre->hash_, *str->ptr_, str->numero_passe, NULL) != -1) {
                 if (hash_read(stre->hash_, savedmoved.save, NULL, HASH_STRUCT_FILENAME) < 0) {   // n'existe pas déja
                   // enregistrer lien avec SAV IDENTIQUE
                   if (hts_record_link(str->opt, moved->adr, moved->fil, str->opt->liens[*str->ptr_]->sav, "", "", NULL)) {
@@ -3784,8 +3769,7 @@ void hts_mirror_process_user_interaction(const htsmoduleStruct * str,
         // ----Ajout----
 
         // calculer lien et éventuellement modifier addresse/fichier
-        if (url_savename
-            (&add, NULL, NULL, NULL, str->opt, str->sback, str->cache, stre->hash_, *str->ptr_, str->numero_passe, NULL) != -1) {
+        if (url_savename(&add, NULL, NULL, NULL, str->opt, str->sback, str->cache, stre->hash_, *str->ptr_, str->numero_passe, NULL) != -1) {
           if (hash_read(stre->hash_, add.save, NULL, HASH_STRUCT_FILENAME) < 0) { // n'existe pas déja
             // enregistrer lien
             if (hts_record_link(str->opt, add.af.adr, add.af.fil, add.save, "", "", NULL)) {
@@ -4326,9 +4310,7 @@ int hts_wait_delayed(htsmoduleStruct * str, lien_adrfilsave *afs,
           /* Recompute filename with MIME type */
           afs->save[0] = '\0';
           lien_url* heap_ = str->opt->liens[*str->ptr_];
-          url_savename(afs, former, heap_->adr,
-                       heap_->fil, str->opt, str->sback, str->cache,
-                       hash, *str->ptr_, str->numero_passe, &back);
+          url_savename(afs, former, heap_->adr, heap_->fil, str->opt, str->sback, str->cache, hash, *str->ptr_, str->numero_passe, &back);
 
           /* Recompute authorization with MIME type */
           {

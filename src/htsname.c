@@ -112,8 +112,6 @@ int url_savename(lien_adrfilsave *const afs,
                  hash_struct * hash, const int ptr, int numero_passe,
                  const lien_back * headers) {
   char catbuff[CATBUFF_SIZE];
-  const int is_redirect = headers != NULL && HTTP_IS_REDIRECT(headers->r.statuscode);
-  const char *mime_type = headers != NULL && !is_redirect ? headers->r.contenttype : NULL;
   /*const char* mime_type = ( headers && HTTP_IS_OK(headers->r.statuscode) ) ? headers->r.contenttype : NULL; */
   lien_back *const back = sback->lnk;
 
@@ -349,9 +347,9 @@ int url_savename(lien_adrfilsave *const afs,
             }
 #endif
             //
-          } else if (opt->savename_delayed != 2 && is_userknowntype(opt, fil)) {        /* PATCH BY BRIAN SCHRÖDER. 
-                                                                                           Lookup mimetype not only by extension, 
-                                                                                           but also by filename */
+          } else if (opt->savename_delayed != 2 && is_userknowntype(opt, fil)) {
+            /* PATCH BY BRIAN SCHRÖDER.  Lookup mimetype not only by extension,
+                                         but also by filename */
             /* Note: "foo.cgi => text/html" means that foo.cgi shall have the text/html MIME file type,
                that is, ".html" */
             char BIGSTK mime[1024];
@@ -370,6 +368,8 @@ int url_savename(lien_adrfilsave *const afs,
           else if (opt->savename_delayed != 0 && !opt->state.stop) {
             // Check if the file is ready in backing. We basically take the same logic as later.
             // FIXME: we should cleanup and factorize this unholy mess
+            const int is_redirect = headers != NULL && HTTP_IS_REDIRECT(headers->r.statuscode);
+            const char *mime_type = headers != NULL && !is_redirect ? headers->r.contenttype : NULL;
             if (headers != NULL && headers->status >= 0 && !is_redirect) {
               if (strnotempty(headers->r.cdispo)) {        /* filename given */
                 ext_chg = 2;      /* change filename */
@@ -439,12 +439,7 @@ int url_savename(lien_adrfilsave *const afs,
                 /* Transfer rate */
                 engine_stats();
                 /* Refresh various stats */
-                HTS_STAT.stat_nsocket=back_nsoc(sback);
-                HTS_STAT.stat_errors=fspc(opt,NULL,"error");
-                HTS_STAT.stat_warnings=fspc(opt,NULL,"warning");
-                HTS_STAT.stat_infos=fspc(opt,NULL,"info");
-                HTS_STAT.nbk=backlinks_done(sback,opt->liens,opt->lien_tot,ptr);
-                HTS_STAT.nb=back_transferred(HTS_STAT.stat_bytes,sback);
+                update_stats(&HTS_STAT, opt, sback, ptr);
                 /* Check */
                 {
                   if (!RUN_CALLBACK7(opt, loop, sback->lnk, sback->count,-1,ptr,opt->lien_tot,(int) (time_local()-HTS_STAT.stat_timestart),&HTS_STAT)) {
@@ -486,12 +481,7 @@ int url_savename(lien_adrfilsave *const afs,
                   engine_stats();
 
                   // Refresh various stats
-                  HTS_STAT.stat_nsocket = back_nsoc(sback);
-                  HTS_STAT.stat_errors = fspc(opt, NULL, "error");
-                  HTS_STAT.stat_warnings = fspc(opt, NULL, "warning");
-                  HTS_STAT.stat_infos = fspc(opt, NULL, "info");
-                  HTS_STAT.nbk = backlinks_done(sback, opt->liens, opt->lien_tot, ptr);
-                  HTS_STAT.nb = back_transferred(HTS_STAT.stat_bytes, sback);
+                  update_stats(&HTS_STAT, opt, sback, ptr);
 
                   if (!RUN_CALLBACK7
                       (opt, loop, sback->lnk, sback->count, b, ptr, opt->lien_tot,
@@ -597,12 +587,7 @@ int url_savename(lien_adrfilsave *const afs,
                       /* Transfer rate */
                       engine_stats();
                       /* Refresh various stats */
-                      HTS_STAT.stat_nsocket=back_nsoc(sback);
-                      HTS_STAT.stat_errors=fspc(opt,NULL,"error");
-                      HTS_STAT.stat_warnings=fspc(opt,NULL,"warning");
-                      HTS_STAT.stat_infos=fspc(opt,NULL,"info");
-                      HTS_STAT.nbk=backlinks_done(sback,opt->liens,opt->lien_tot,ptr);
-                      HTS_STAT.nb=back_transferred(HTS_STAT.stat_bytes,sback);
+                      update_stats(&HTS_STAT, opt, sback, ptr);
                       /* Check */
                       {
                         if (!RUN_CALLBACK7(opt, loop, sback->lnk, sback->count,-1,ptr,opt->lien_tot,(int) (time_local()-HTS_STAT.stat_timestart),&HTS_STAT)) {
@@ -686,10 +671,7 @@ int url_savename(lien_adrfilsave *const afs,
                   strcpybuff(afs->af.fil, current.fil);
                   // copier adr, fil
 
-                  return url_savename(afs, NULL,
-                                      referer_adr, referer_fil, opt, 
-                                      sback, cache, hash, ptr,
-                                      numero_passe, NULL);
+                  return url_savename(afs, NULL, referer_adr, referer_fil, opt, sback, cache, hash, ptr, numero_passe, NULL);
                 }
                 // --- --- ---
 

@@ -1968,8 +1968,7 @@ int back_add(struct_back * sback, httrackp * opt, cache_back * cache, const char
 #if HDEBUG
           printf("ok, dns cache ready..\n");
 #endif
-          soc =
-            http_xfopen(opt, 0, 0, 0, back[p].send_too, adr, fil, &back[p].r);
+          soc = http_xfopen(opt, 0, 0, 0, back[p].send_too, adr, fil, &back[p].r);
           if (soc == INVALID_SOCKET) {
             back[p].status = STATUS_READY;      // fini, erreur
             back_set_finished(sback, p);
@@ -3726,7 +3725,7 @@ void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                         } else if (!back[i].r.is_chunk) {       // pas de chunk
                           //if (back[i].r.http11!=2) {    // pas de chunk
                           back[i].is_chunk = 0;
-                          back[i].status = 1;   // start body
+                          back[i].status = STATUS_TRANSFER;   // start body
                         } else {
 #if CHUNKDEBUG==1
                           printf("[%d] chunk encoding detected %s..\n",
@@ -3884,8 +3883,7 @@ int back_checksize(httrackp * opt, lien_back * eback, int check_only_totalsize) 
     }
 
     /* vérifier taille classique (heml et non html) */
-    if ((istoobig
-         (opt, size_to_test, eback->maxfile_html, eback->maxfile_nonhtml,
+    if ((istoobig(opt, size_to_test, eback->maxfile_html, eback->maxfile_nonhtml,
           eback->r.contenttype))) {
       return 0;                 /* interdit */
     }

@@ -311,30 +311,30 @@ void hts_record_free(httrackp *opt) {
     TypedArrayFree(liensbuf->ptr);
 
     if (liensbuf->string_buffer != NULL) {
-      freet(liensbuf->string_buffer);
+      free(liensbuf->string_buffer);
       liensbuf->string_buffer = NULL;
       liensbuf->string_buffer_size = 0;
       liensbuf->string_buffer_capa = 0;
     }
 
     for(i = 0 ; i < TypedArraySize(liensbuf->string_buffers) ; i++) {
-      freet(TypedArrayNth(liensbuf->string_buffers, i));
+      free(TypedArrayNth(liensbuf->string_buffers, i));
       TypedArrayNth(liensbuf->string_buffers, i) = NULL;
     }
     TypedArrayFree(liensbuf->string_buffers);
 
     if (liensbuf->lien_buffer != NULL) {
-      freet(liensbuf->lien_buffer);
+      free(liensbuf->lien_buffer);
       liensbuf->lien_buffer = NULL;
     }
 
     for(i = 0 ; i < TypedArraySize(liensbuf->lien_buffers) ; i++) {
-      freet(TypedArrayNth(liensbuf->lien_buffers, i));
+      free(TypedArrayNth(liensbuf->lien_buffers, i));
       TypedArrayNth(liensbuf->lien_buffers, i) = NULL;
     }
     TypedArrayFree(liensbuf->lien_buffers);
 
-    freet(opt->liensbuf);
+    free(opt->liensbuf);
     opt->liensbuf = NULL;
   }
 
@@ -348,10 +348,11 @@ static int hts_record_link_(httrackp * opt,
                             const char *codebase) {
   // create a new entry
   const size_t lien_tot = hts_record_link_alloc(opt);
-  lien_url*const link = lien_tot != (size_t) -1 ? opt->liens[lien_tot] : NULL;
-  if (link == NULL) {
+  if (lien_tot == (size_t) -1) {
     return 0;
   }
+  
+  lien_url*const link = opt->liens[lien_tot];
 
   // record string fields
   if ( (link->adr = hts_record_link_strdup(opt, address)) == NULL
@@ -384,8 +385,7 @@ int hts_record_link(httrackp * opt,
                     const char *address, const char *file, const char *save,
                     const char *ref_address, const char *ref_file,
                     const char *codebase) {
-  const int success = 
-    hts_record_link_(opt, address, file, save, ref_address, ref_file, codebase);
+  const int success = hts_record_link_(opt, address, file, save, ref_address, ref_file, codebase);
   if (!success) {
     hts_log_print(opt, LOG_PANIC, "Too many links (links=%ld, limit=%ld)", 
                   (long int) opt->lien_tot - 1, (long int) opt->maxlink);
@@ -399,29 +399,6 @@ void hts_invalidate_link(httrackp * opt, int lpos) {
   /* devalidate entry  */
   opt->liens[lpos]->pass2 = -1;
 }
-
-
-#define HT_INDEX_END do { \
-if (!makeindex_done) { \
-if (makeindex_fp) { \
-  char BIGSTK tempo[1024]; \
-  if (makeindex_links == 1) { \
-    char BIGSTK link_escaped[HTS_URLMAXSIZE]; \
-    escape_uri_utf(makeindex_firstlink, link_escaped, sizeof(link_escaped)); \
-    snprintf(tempo,sizeof(tempo),"<meta HTTP-EQUIV=\"Refresh\" CONTENT=\"0; URL=%s\">"CRLF, link_escaped); \
-  } else \
-    tempo[0]='\0'; \
-  fprintf(makeindex_fp,template_footer, \
-  "<!-- Mirror and index made by HTTrack Website Copier/"HTTRACK_VERSION" "HTTRACK_AFF_AUTHORS" -->", \
-  tempo); \
-  fflush(makeindex_fp); \
-  fclose(makeindex_fp);  /* à ne pas oublier sinon on passe une nuit blanche */  \
-  makeindex_fp=NULL; \
-  usercommand(opt,0,NULL,fcat(StringBuff(opt->path_html_utf8),"index.html"),"","");  \
-} \
-} \
-makeindex_done=1;    /* ok c'est fait */  \
-} while(0)
 
 /* does it look like XML ? (SVG et al.) */
 static int look_like_xml(const char *s) {
@@ -445,7 +422,6 @@ int httpmirror(const char *url1, httrackp * opt) {
   //
   int numero_passe = 0;         // deux passes pour html puis images
   struct_back *sback = NULL;
-  htsblk BIGSTK r;              // retour de certaines fonctions
 
   // pour les stats, nombre de fichiers & octets écrits
   LLint stat_fragment = 0;      // pour la fragmentation
@@ -951,8 +927,9 @@ int httpmirror(const char *url1, httrackp * opt) {
   // ------------------------------------------------------------
 
   // ------------------------------------------------------------
-  // Boucle générale de parcours des liens
+  // MARK: Boucle générale de parcours des liens
   // ------------------------------------------------------------
+  htsblk BIGSTK r;              // retour de certaines fonctions
   do {
     int error = 0;              // si error alors sauter
     int store_errpage = 0;      // c'est une erreur mais on enregistre le html
@@ -1021,7 +998,7 @@ int httpmirror(const char *url1, httrackp * opt) {
 
         hts_log_print(opt, LOG_DEBUG, "Wait get: %s%s", opt->liens[ptr]->adr, opt->liens[ptr]->fil);
 #if DEBUG_ROBOTS
-        if (strcmp(urlfil(), "/robots.txt") == 0) {
+        if (strcmp(opt->liens[ptr]->fil, "/robots.txt") == 0) {
           printf("robots.txt detected\n");
         }
 #endif
@@ -2006,7 +1983,23 @@ int httpmirror(const char *url1, httrackp * opt) {
      Ensure the index is being closed
    FIXME: duplication avec htsparse.c
    */
-  HT_INDEX_END;
+  if (!makeindex_done) {
+    if (makeindex_fp) {
+      char BIGSTK tempo[1024];
+      if (makeindex_links == 1) {
+        char BIGSTK link_escaped[HTS_URLMAXSIZE];
+        escape_uri_utf(makeindex_firstlink, link_escaped, sizeof(link_escaped));
+        snprintf(tempo,sizeof(tempo),"<meta HTTP-EQUIV=\"Refresh\" CONTENT=\"0; URL=%s\">"CRLF, link_escaped);
+      } else
+        tempo[0]='\0';
+      fprintf(makeindex_fp,template_footer,"<!-- Mirror and index made by HTTrack Website Copier/"HTTRACK_VERSION" "HTTRACK_AFF_AUTHORS" -->", tempo);
+      fflush(makeindex_fp);
+      fclose(makeindex_fp);  /* à ne pas oublier sinon on passe une nuit blanche */
+      makeindex_fp=NULL;
+      usercommand(opt,0,NULL,fcat(StringBuff(opt->path_html_utf8),"index.html"),"","");
+    }
+  }
+  makeindex_done=1;    /* ok c'est fait */  \
 
   /* 
      updating-a-remotely-deteted-website hack
@@ -2306,6 +2299,14 @@ int engine_stats(void) {
 
   }
   return 0;
+}
+int update_stats(hts_stat_struct* stats, httrackp* opt, struct_back* sback, const int ptr) {
+  stats->stat_nsocket=back_nsoc(sback);
+  stats->stat_errors=fspc(opt,NULL,"error");
+  stats->stat_warnings=fspc(opt,NULL,"warning");
+  stats->stat_infos=fspc(opt,NULL,"info");
+  stats->nbk=backlinks_done(sback,opt->liens,opt->lien_tot,ptr);
+  stats->nb=back_transferred(stats->stat_bytes,sback);
 }
 
 // bannir host (trop lent etc)
@@ -3756,16 +3757,14 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
             str->opt->savename_83 = 0;
             // note: adr,fil peuvent être patchés
             r =
-              url_savename(&afs, NULL, NULL, NULL, str->opt, str->sback, str->cache, str->hashptr, *str->ptr_, str->numero_passe,
-                           NULL);
+              url_savename(&afs, NULL, NULL, NULL, str->opt, str->sback, str->cache, str->hashptr, *str->ptr_, str->numero_passe, NULL);
             // resolve unresolved type
             if (r != -1 && forbidden_url == 0 && IS_DELAYED_EXT(afs.save)
               ) {               // pas d'erreur, on continue
               lien_adrfil former;
 
               former.adr[0] = former.fil[0] = '\0';
-              r =
-                hts_wait_delayed(str, &afs, NULL, NULL, &former, &forbidden_url);
+              r = hts_wait_delayed(str, &afs, NULL, NULL, &former, &forbidden_url);
             }
             // end resolve unresolved type
             str->opt->savename_type = a;
@@ -3788,8 +3787,7 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
           if (forbidden_url) {
             hts_log_print(str->opt, LOG_DEBUG, "(module): file not caught: %s",
                           lien);
-            if (str->localLink
-                && str->localLinkSize > (int) (strlen(afs.af.adr) + strlen(afs.af.fil) + 8)) {
+            if (str->localLink && str->localLinkSize > (int) (strlen(afs.af.adr) + strlen(afs.af.fil) + 8)) {
               str->localLink[0] = '\0';
               if (!link_has_authority(afs.af.adr))
                 strcpybuff(str->localLink, "http://");

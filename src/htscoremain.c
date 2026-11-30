@@ -1985,14 +1985,7 @@ static int hts_main_internal(int argc, char **argv, httrackp * opt) {
                                 fprintf(stdout, "X-URL: %s%s%s\r\n",
                                         (link_has_authority(afs.af.adr)) ? "" :
                                         "http://", afs.af.adr, afs.af.fil);
-                                if (url_savename
-                                    (&afs, /*former */ NULL,
-                                     /*referer_adr */
-                                     NULL, /*referer_fil */ NULL,
-                                     /*opt */ opt, /*sback */ NULL,
-                                     /*cache */ &cache, /*hash */ NULL, /*ptr */
-                                     0, /*numero_passe */ 0, /*mime_type */
-                                     NULL) != -1) {
+                                if (url_savename(&afs, /*former */ NULL, /*referer_adr */ NULL, /*referer_fil */ NULL, opt, /*sback */ NULL, &cache, /*hash */ NULL, /*ptr */ 0, /*numero_passe */ 0, /*mime_type */ NULL) != -1) {
                                   if (fexist(afs.save)) {
                                     fprintf(stdout, "Content-location: %s\r\n",
                                             afs.save);

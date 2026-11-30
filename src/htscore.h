@@ -274,6 +274,7 @@ int filesave(httrackp * opt, const char *adr, int len, const char *s,
 char *hts_cancel_file_pop(httrackp * opt);
 int check_fatal_io_errno(void);
 int engine_stats(void);
+int update_stats(hts_stat_struct* stats, httrackp* opt, struct_back* sback, const int ptr);
 void host_ban(httrackp * opt, int ptr, struct_back * sback, const char *host);
 FILE *filecreate(filenote_strc * strct, const char *s, int keep_old);
 FILE *fileappend(filenote_strc * strct, const char *s);
