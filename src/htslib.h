@@ -444,7 +444,7 @@ HTS_STATIC int strfield(const char *f, const char *s) {
 
 HTS_STATIC int strcmpnocase(const char *a, const char *b) {
   while(*a) {
-    int cmp = hichar(*a) - hichar(*b);
+    int cmp = toupper(*a) - toupper(*b);
 
     if (cmp != 0)
       return cmp;

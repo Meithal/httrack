@@ -51,20 +51,25 @@ Please visit our Website: http://www.httrack.com
 
 
 #ifdef _WIN32
-#include <direct.h>
+# include <direct.h>
 #else
-#ifdef HAVE_SYS_TYPES_H
-#include <sys/types.h>
-#endif
-#ifdef HAVE_SYS_STAT_H
-#include <sys/stat.h>
-#endif
-#ifdef HAVE_UNISTD_H
-#include <unistd.h>
-#endif
+# ifdef HAVE_SYS_TYPES_H
+#  include <sys/types.h>
+# endif
+# ifdef HAVE_SYS_STAT_H
+#  include <sys/stat.h>
+# endif
+# ifdef HAVE_UNISTD_H
+#  include <unistd.h>
+# endif
 #endif /* _WIN32 */
-#include <stdarg.h>
 
+#if __APPLE__
+#include <sys/param.h>
+#endif /* __APPLE__ */
+
+
+#include <stdarg.h>
 #include <string.h>
 #include <time.h>
 #include <ctype.h>
@@ -3151,11 +3156,15 @@ void rawlinput(FILE * fp, char *s, int max) {
 
 //cherche chaine, case insensitive
 const char *strstrcase(const char *s, const char *o) {
+#if BSD
+  return strcasestr(s, o);
+#else
   while(*s && strfield(s, o) == 0)
     s++;
   if (*s == '\0')
     return NULL;
   return s;
+#endif
 }
 
 // Unicode detector
