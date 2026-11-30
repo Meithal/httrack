@@ -2994,9 +2994,21 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                               }
                             }
                           }
+                          // FIN ROBOTS.TXT AJOUT
+                          
+                          /// FAVICON.ICO
+                          {
+                            if(0!=strncmp("primary", afs.af.adr, strlen("primary"))) {
+                              int i = hash_read(str->hashptr, afs.af.adr, "/favicon.ico", HASH_STRUCT_ADR_PATH );    // lecture type 0 (sav)
+                              if (i < 0) {
+                                char buf[HTS_URLMAXSIZE];
+                                snprintf(buf, sizeof(buf) - 1, "http://%s/favicon.ico", afs.af.adr);
+                                str->addLink(str, buf);
+                              }
+                            }
+                          }
                         }
                       }
-                      // FIN ROBOTS.TXT AJOUT
 
                       // enregistrer
                       if (!hts_record_link(str->opt, afs.af.adr, afs.af.fil, afs.save,

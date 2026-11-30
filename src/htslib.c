@@ -389,6 +389,7 @@ const char *hts_mime[][2] = {
   {"image/tiff", "tif"},
   {"image/svg+xml", "svg"},
   {"image/svg-xml", "svg"},
+  {"image/vnd.microsoft.icon", "ico"},
   {"image/x-cmu-raster", "ras"},
   {"image/x-freehand", "fh4"},
   {"image/x-freehand", "fh7"},
