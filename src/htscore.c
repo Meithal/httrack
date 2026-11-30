@@ -2797,10 +2797,11 @@ FILE *filecreate(filenote_strc * strc, const char *s, int keep_old) {
   if(keep_old) {
     if ((fp = FOPEN(fname, "rb"))) {  /// an overwrite would happen
       char fname_ar[256];
-      char* filename;
+      char *filename, *first_dot;
       
       filename = strrchr(s, '/'); /// on pointe sur le dernier / du chemin
-      snprintf(fname_ar, sizeof fname_ar, "%.*s/%ld_(%ld).%s", (int)(filename - s), s, HTS_STAT.stat_timestart, time(0), filename + 1);
+      first_dot = strchr(filename, '.');
+      snprintf(fname_ar, sizeof fname_ar, "%.*s.ar(%ld-%ld).%s", (int)(first_dot - s), s, HTS_STAT.stat_timestart, time(0), first_dot + 1);
       if(0 != RENAME(s, fname_ar)) {
         perror("rename:");
       }
