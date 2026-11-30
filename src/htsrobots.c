@@ -107,6 +107,7 @@ int checkrobots_set(robots_wizard * robots, const char *adr, const char *data) {
 }
 void checkrobots_free(robots_wizard * robots) {
   robots_wizard*next= NULL;
+  robots = robots->next; // FIXME: le premier robot est sur la stack
   do {
     if(robots)
       next = robots->next;
