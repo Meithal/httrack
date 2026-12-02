@@ -483,7 +483,7 @@ static const t_htsboundary htsboundary = 0xDEADBEEF;
 # define _HTS_WIDE 1
 #endif
 
-#if !_HTS_WIDE
+#if _HTS_WIDE
   extern FILE *DEBUG_fp;
 
 # define DEBUG_W(A)  { if (DEBUG_fp==NULL) DEBUG_fp=fopen("bug.out","wb"); fprintf(DEBUG_fp,":>"A); fflush(DEBUG_fp); }
