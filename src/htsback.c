@@ -2310,7 +2310,7 @@ void back_clean(httrackp * opt, cache_back * cache, struct_back * sback) {
 // attente (gestion des buffers des sockets)
 void back_wait(struct_back * sback, httrackp * opt, cache_back * cache,
                TStamp stat_timestart) {
-  char catbuff[CATBUFF_SIZE];
+  char catbuff[HTS_URLMAXSIZE];
   lien_back *const back = sback->lnk;
   const int back_max = sback->count;
   unsigned int i_mod;
